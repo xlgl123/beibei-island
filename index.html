@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>背背岛 · BEBE ISLE</title>
-<link rel="preload" as="script" href="study.js?v=4"><style>
+<link rel="preload" as="script" href="study.js?v=5"><style>
 *{box-sizing:border-box}body{--ink:#502921;--bg:#fff7e6;--paper:#fffdf6;--accent:#ffadc1;--lite:#ffe3e6;--gold:#ffdc71;--sea:#77cbef;margin:0;background-color:var(--bg);background-image:linear-gradient(#aa714212 1px,transparent 1px),linear-gradient(90deg,#aa714212 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.65 "Microsoft YaHei",sans-serif}
 body.night{--ink:#24204b;--bg:#1b2050;--paper:#fff8eb;--accent:#b8a6ff;--lite:#e6dcff;--gold:#ffd752;--sea:#163997;--pic:url(C2.webp)}
 button,input,textarea,select{font:inherit;color:inherit;max-width:100%}button,select{cursor:pointer;font-weight:bold}button,input,select,textarea{padding:7px 13px;background:var(--paper);border:2px solid var(--ink);border-radius:7px}button{box-shadow:0 3px var(--ink);transition:transform .12s}button:hover{transform:translateY(-2px);background-color:var(--lite)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible,input:focus,textarea:focus{outline:3px solid #4195dc;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
@@ -44,7 +44,7 @@ body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .cat::before{content:"B
 <button type="button" id="swap" class="flat" onclick="gate(!joined)">首次登岛，用邀请码注册</button>
 <small>邀请内测 · 学习记录和笔记会同步到服务器。请勿填写敏感信息。关页前请确认已同步。</small>
 </form>
-<script src="cloud.js?v=4"></script>
+<script src="cloud.js?v=5"></script>
 <style>
 .ornament{position:absolute;left:4%;bottom:8%;width:17%;height:auto;filter:drop-shadow(1px 1px white)}
 .second{left:13%;bottom:13%}.third{left:22%}
@@ -71,4 +71,13 @@ body[data-skin]:not([data-skin="0"]) :is(header,.blank:not(.good,.miss),.currenc
 body[data-skin]:not([data-skin="0"]) .box{border-top:8px solid var(--accent)}
 body[data-skin]:not([data-skin="0"]) .side{box-shadow:inset 0 0 0 6px var(--lite)}
 .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0}.day{text-align:center;border:1px solid var(--accent);border-radius:6px}.day small{font-size:clamp(10px,2.8vw,14px)}#result{overflow-wrap:anywhere}#result :is(mark,.miss){display:inline-block;max-width:100%;padding:1px 4px;margin:2px;border-radius:4px}
+.journey,.stepCard{background:var(--lite);border:2px solid var(--ink);border-radius:10px;margin:16px 0;padding:16px}
+.stepCard{background:var(--paper);box-shadow:0 3px var(--ink)}
+.journey .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:14px;text-align:center;font-size:.92em}
+.steps .bar{height:12px;background:var(--paper);margin:4px 0}
+.sealed{opacity:.65;box-shadow:none}.sealed button:disabled{opacity:1}
+.matrix{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,minmax(32px,9%));gap:5px;margin-top:18px;align-items:start;text-align:center;font-size:.9em}
+.matrix details{margin:0;text-align:left;overflow-wrap:anywhere}.matrix summary{font-weight:normal}
+.matrix span{border-radius:4px}.matrix>*{padding:4px}
+@media(max-width:580px){.stepCard,.journey{padding:10px}.journey .steps{gap:4px;font-size:12px}.matrix{font-size:12px;gap:2px}.matrix>*{padding:3px 0}.stepCard button{padding:6px 9px}}
 </style></body></html>
