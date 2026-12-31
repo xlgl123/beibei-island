@@ -20,7 +20,7 @@ const phaseIds=[1,2,3,4,5]
 const trackKey=()=>runID(1,'path')
 const pathData=()=>st.paths?.[trackKey()]||{marks:{},unlocked:1}
 const phaseSlot=n=>trackKey()+':'+n
-const titleRun=v=>v.stage?'第 '+v.stage+' 关 · '+phases[v.stage-1]:modes[v.m]
+const titleRun=v=>v.sprint?'考前冲刺':v.stage?'第 '+v.stage+' 关 · '+phases[v.stage-1]:modes[v.m]
 const pct=(a,b)=>a===0?'0%':a===b?'100%':(100*a/b<0.1?'不足 0.1':Math.floor(1000*a/Math.max(1,b))/10)+'%'
 function phaseInfo(p,n,rs){
  const value=r=>p.marks[r.id]?.[n-1]||0
@@ -336,7 +336,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',focus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -347,13 +347,71 @@ const hat='<path fill="#342857" d="M0 4h3V2h4V1h3v1h4v2h2v2h-3v5H4V6H0z"/><path 
 let art=stage===4?hat:stage===3?flag:leaf
 return '<svg class="ornament" viewBox="0 0 16 16"><title>'+['花芽','花丛','花园','彩旗','毕业帽'][stage]+'</title>'+art+'</svg>'+([1,2].includes(stage)?'<svg class="ornament second" viewBox="0 0 16 16">'+leaf+'</svg>':'')+(stage===2?'<svg class="ornament third" viewBox="0 0 16 16">'+leaf+'</svg>':'')
 }
+let sprintIndex=0,sprintSize=10
+const sprintNames=['到期错题','重点未答','其他到期']
+function nearestExam(){
+ return courses.filter(c=>exam(c)>Date.now()).sort((a,b)=>exam(a)-exam(b))[0]
+}
+function enterSprint(i=courses.indexOf(nearestExam())){
+ sprintIndex=i<0?0:i;go('sprint')
+}
+function sprintPack(i,size){
+ const groups=[[],[],[]],picked=[],why=[]
+ let waiting=0
+ for(const r of courses[i].rows){
+  const x=stat(r)
+  if(x.wrong){
+   if(due(r)||!x.due)groups[0].push(r)
+   else waiting++
+  }else if(r.focus&&!x.count&&!x.stageTries)groups[1].push(r)
+  else if(due(r))groups[2].push(r)
+ }
+ groups[0].sort(reviewOrder)
+ groups[2].sort((a,b)=>Number(b.focus)-Number(a.focus)||reviewOrder(a,b))
+ const counts=groups.map(g=>g.length)
+ while(picked.length<size&&groups.some(g=>g.length)){
+  for(const n of [0,1,0,1,2]){
+   if(picked.length>=size)break
+   if(groups[n].length){picked.push(groups[n].shift());why.push(n)}
+  }
+ }
+ return {picked,why,counts,waiting}
+}
+function sprintDesk(){
+ const i=sprintIndex,c=courses[i],run=slotMap()['sprint:'+i],next=nearestExam()
+ const {picked,counts,waiting,why}=sprintPack(i,sprintSize)
+ const select='<select aria-label="冲刺科目" onchange="enterSprint(Number(this.value))">'+courses.map((v,j)=>'<option value="'+j+'" '+(j===i?'selected':'')+'>'+esc(v.key)+(v===next?' · 下一门':'')+'</option>').join('')+'</select>'
+ const top=spread(heading('考前冲刺'),select)+'<div class="tint"><b>'+esc(c.key)+'　'+c.date.slice(5).replace('-',' 月 ')+' 日 '+c.start+'</b><br>'+(c===next?'下一门考试':exam(c)<=Date.now()?'已过开考时间 · 可自由回顾':'已选科目')+'</div>'
+ const summary='<div class="sprintCounts">'+counts.map((n,j)=>'<div><b>'+n+'</b><br>'+sprintNames[j]+'</div>').join('')+'</div>'
+ const help='<p class="sub">只初读过的重点仍算未答。'+(waiting?'另有 '+waiting+' 道错题在等复习间隔。':'')+'每题只出一次，按关键词填空自评，记录到自由练习。</p>'
+ const sizes=row([5,10,20].map(n=>B(n+' 题','sprintSize='+n+";go('sprint')",n===sprintSize?'sel':'','aria-pressed="'+(n===sprintSize)+'"')).join(''))
+ const play=run?bar(run.pos,run.ids.length)+B('继续冲刺 · 已答 '+run.pos+' / '+run.ids.length,'startSprint()','primary'):picked.length?sizes+'<p>'+B('开始冲刺 · '+picked.length+' 题','startSprint()','primary')+'</p>':'<p>这门课暂时没有到期题或未答重点，可以回课程自由练习。</p>'
+ const ids=run?run.ids.slice(run.pos).map(k=>db[k]):picked
+ const preview=ids.length?'<details><summary>查看本轮剩余题目 · '+ids.length+'</summary>'+ids.map((r,j)=>'<p><small>'+sprintNames[run?run.why?.[run.pos+j]:why[j]]+'</small><br>'+esc(r.q)+'</p>').join('')+'</details>':''
+ return box(top+summary+help+play+preview+row(B('刷新清单',"go('sprint')")+B('进入课程','openCourse('+i+')')+B('今日计划',"go('stats')")))
+}
+function startSprint(){
+ const i=sprintIndex,slot='sprint:'+i
+ if(slotMap()[slot])return resume(slotMap()[slot])
+ const {picked,why}=sprintPack(i,sprintSize)
+ if(!picked.length)return go('sprint')
+ subject=i;chapter='';priority=shuffle=strict=false
+ session={sprint:true,slot,m:0,c:i,chapter,priority,shuffle,strict,label:courses[i].key,ids:picked.map(r=>r.id),why,pos:0,ok:0,first:picked.length}
+ next()
+}
+function sprintEnd(){
+ const left=session.ids.map(id=>db[id]).filter(r=>stat(r).wrong)
+ return box(heading('冲刺完成 · '+courses[session.c].key)+'<p>本轮 '+session.pos+' 题，自评通过 '+session.ok+' 题。</p>'+bar(session.ok,session.pos)+
+ (left.length?'<h2>还要回顾 · '+left.length+'</h2>'+left.map(r=>'<p>'+esc(r.q)+'<br><small>'+(stat(r).recheck?'待巩固':'待纠正')+' · '+new Date(stat(r).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'</small></p>').join(''):'<p>本组没有待处理错题。</p>')+
+ row(B('再选一组','enterSprint('+session.c+')','primary')+B('本科错题',"filter='"+session.c+"';reviewTab=0;go('wrong')")+B('回到小岛',"go('home')")))
+}
 function home(){
 slotMap()
-let next=courses.find(c=>new Date(c.date+'T'+c.end)>new Date()),count=st.days[today()]||0,last=st.last,cur=last?db[last.ids[last.pos]]:null
+let next=nearestExam(),count=st.days[today()]||0,last=st.last,cur=last?db[last.ids[last.pos]]:null
 let map=[[12,6,32,29],[51,5,37,33],[6,39,39,26],[56,40,38,28],[24,65,41,25]].map(([x,y,w,h],i)=>{let c=courses[i],recent=recentPath(i),p=recent?(parseFloat(pathScore(recent,pathRows(recent)))||0)/100:c.rows.filter(mastered).length/c.rows.length;let n=c.rows.filter(practiced).length;return B(ornament(p)+(recent?'<span class="isle-count">闯关 '+pathScore(recent,pathRows(recent))+'</span>':n?'<span class="isle-count">'+n+'/'+c.rows.length+'</span>':''),'openCourse('+i+')','zone','aria-label="'+c.key+'" style="--ax:'+[69,72,88,70,65][i]+'%;--ay:'+[31,34,23,28,14][i]+'%;left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"')}).join('')
-return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+map+'</div><aside class="side"><div class="cat"></div><div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div><div class="tint"><b>'+icon(1)+ (cur?courses[cur.i].key:(next||courses[0]).key)+'</b><br>'+(cur?titleRun(last)+' · 已完成 '+last.pos+'/'+last.ids.length:'选择复习模式')+'</div>'+B((cur?'继续学习':'开始学习')+' '+icon(6),cur?'resume()':'openCourse('+Math.max(0,courses.indexOf(next))+')','primary')+B('今日计划与统计',"go('stats')",'flat')+'<div class="next">'+(next?'下场考试 · '+(next.date===today()?'今天':Math.ceil((exam(next)-Date.now())/86400000)+' 天后')+'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':'本轮考试已结束')+'</div></aside></div>'
+return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+map+'</div><aside class="side"><div class="cat"></div><div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div><div class="tint"><b>'+icon(1)+ (cur?courses[cur.i].key:(next||courses[0]).key)+'</b><br>'+(cur?titleRun(last)+' · 已完成 '+last.pos+'/'+last.ids.length:'选择复习模式')+'</div>'+B((cur?'继续学习':'开始学习')+' '+icon(6),cur?'resume()':'openCourse('+Math.max(0,courses.indexOf(next))+')','primary')+B('今日计划与统计',"go('stats')",'flat')+B('考前冲刺'+(next?'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':''),'enterSprint()','next')+'</aside></div>'
 }
-function catalog(){return box(spread(heading('我的课程'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
+function catalog(){return box(spread(heading('我的课程'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
 function openCourse(i){let last=recentPath(i);subject=i;chapter=last?.chapter||'';priority=!!last?.priority;go('course')}
 const pool=()=>courses[subject].rows.filter(r=>(!chapter||r.chapter===chapter)&&(!priority||r.focus))
 function course(){let c=courses[subject],rs=pool()
@@ -472,7 +530,8 @@ function check(){checked=true;persist();go('quiz');requestAnimationFrame(()=>$('
 function quiz(){
 let r=current(),m=session.m,s=stat(r),n=session.pos+1;blanks=[]
 let intro=session.stage===1||m===1&&level===1&&!choiceKey(r),long=m===2||m===1&&level===5&&(!choiceKey(r)||session.stage)||session.stage===4
-let t=spread(buddy()+B(session.stage?'关卡':'返回课程',session.stage?"go('path')":"go('course')",'flat')+'<b>'+titleRun(session)+'　'+n+' / '+session.ids.length+'</b>',row(B(focus?'退出专注':'专注',"focus=!focus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(session.stage===1?' · 阅读':session.strict?' · 逐字':' · 自评')+(session.stage?'':' · Lv.'+level)+'</p>'
+let t=spread(buddy()+B(session.sprint?'冲刺清单':session.stage?'关卡':'返回课程',session.sprint?'enterSprint('+session.c+')':session.stage?"go('path')":"go('course')",'flat')+'<b>'+titleRun(session)+'　'+n+' / '+session.ids.length+'</b>',row(B(focus?'退出专注':'专注',"focus=!focus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(session.stage===1?' · 阅读':session.strict?' · 逐字':' · 自评')+(session.stage?'':' · Lv.'+level)+'</p>'
+if(session.sprint)t+='<small class="tint">'+(sprintNames[session.why?.[session.pos]]||'考前冲刺')+'</small>'
 let question=esc(r.q)
 let body=''
 if(m===3){
@@ -508,7 +567,7 @@ if(!sheetMode&&session.strict&&session.m!==4&&session.m!==3&&pass&&(blanks.lengt
 let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++
 if(!sheetMode&&[0,1,5].includes(session.m)&&blanks.length)rememberTerms(r,x,blanks,answer,session.strict)
 let now=Date.now(),first=!x.count&&!x.stageTries,earned=0
-if(!pass){x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:(session.m===2?answer.slice(0,2):answer).join(' / ')||'口头回忆';if(!session.stage&&g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
+if(!pass){x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:(session.m===2?answer.slice(0,2):answer).join(' / ')||'口头回忆';if(!session.stage&&!session.sprint&&g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
 else session.ok++
 if(!session.stage){
 x.modes=[...new Set([...(x.modes||[]),sheetMode?6:session.m])];x.count=(x.count||0)+1;x.lv=pass?Math.min(5,level+(hint?0:g===3&&session.m!==1?2:1)):Math.max(1,level-1)
@@ -523,7 +582,7 @@ if((session.stage===5&&pass&&!hint||!session.stage&&x.lv===5)&&!x.medal){earned+
 if(session.m===2&&pass&&!hint&&!x.big){earned+=15;x.big=true}
 if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
 }
-function done(){if(session.stage)return stageFinish();
+function done(){if(session.sprint)return sprintEnd();if(session.stage)return stageFinish();
 if(session.slot?.startsWith('review')){
  let rs=[...new Set(session.ids)].map(id=>db[id]),left=rs.filter(r=>stat(r).wrong),wait=left.filter(r=>stat(r).recheck).length
  return box(heading('这组复习完成啦')+'<p>共 '+rs.length+' 题 · 已移出 '+(rs.length-left.length)+' · 待巩固 '+wait+' · 待纠正 '+(left.length-wait)+'</p>'+row(B('回错题本',"go('wrong')",'primary')+B('今日计划',"go('stats')")))

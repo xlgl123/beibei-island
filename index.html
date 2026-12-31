@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>背背岛 · BEBE ISLE</title>
-<link rel="preload" as="script" href="study.js?v=8"><style>
+<link rel="preload" as="script" href="study.js?v=9"><style>
 *{box-sizing:border-box}body{--ink:#502921;--bg:#fff7e6;--paper:#fffdf6;--accent:#ffadc1;--lite:#ffe3e6;--gold:#ffdc71;--sea:#77cbef;margin:0;background-color:var(--bg);background-image:linear-gradient(#aa714212 1px,transparent 1px),linear-gradient(90deg,#aa714212 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.65 "Microsoft YaHei",sans-serif}
 body.night{--ink:#24204b;--bg:#1b2050;--paper:#fff8eb;--accent:#b8a6ff;--lite:#e6dcff;--gold:#ffd752;--sea:#163997;--pic:url(C2.webp)}
 button,input,textarea,select{font:inherit;color:inherit;max-width:100%}button,select{cursor:pointer;font-weight:bold}button,input,select,textarea{padding:7px 13px;background:var(--paper);border:2px solid var(--ink);border-radius:7px}button{box-shadow:0 3px var(--ink);transition:transform .12s}button:hover{transform:translateY(-2px);background-color:var(--lite)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible,input:focus,textarea:focus{outline:3px solid #4195dc;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
@@ -40,6 +40,10 @@ ol.cues{padding-left:2.3em;line-height:1.6}
 .termGroup:nth-of-type(2) span,.termGroup:last-of-type span{border-color:#d89873}
 .repair input{width:100%;min-height:44px;margin-bottom:10px}
 .repair .item{margin-bottom:12px}
+.sprintCounts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px 0}
+.sprintCounts div{padding:9px 2px;text-align:center;background:var(--lite);border:2px solid var(--ink);border-radius:9px;font-size:clamp(13px,3.7vw,17px)}
+.sprintCounts b{font-size:1.5em}
+.side button.next{font-size:clamp(14px,1.15vw,20px);padding:8px 4px;line-height:1.45}
 </style><body><style>
 body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .zone::before{content:attr(aria-label);display:inline-block;padding:4px 9px;border:2px solid;border-radius:6px;background:var(--paper);font-size:clamp(12px,2vw,22px)}
 body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .cat::before{content:"BEBE ISLE";display:grid;place-items:center;height:100%;font-weight:900;letter-spacing:4px;color:var(--ink)}
@@ -64,7 +68,7 @@ body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .cat::before{content:"B
 <button type="button" id="swap" class="flat" onclick="gate(!joined)">首次登岛，用邀请码注册</button>
 <small>邀请内测 · 学习记录和笔记会同步到服务器。请勿填写敏感信息。未同步进度会在本机加密暂存，关页前请确认已同步。</small>
 </form>
-<script src="cloud.js?v=8"></script>
+<script src="cloud.js?v=9"></script>
 <style>
 .ornament{position:absolute;left:4%;bottom:8%;width:17%;height:auto;filter:drop-shadow(1px 1px white)}
 .second{left:13%;bottom:13%}.third{left:22%}
@@ -114,4 +118,8 @@ ol.cues{padding-left:2.3em;line-height:1.6}
 .termGroup:nth-of-type(2) span,.termGroup:last-of-type span{border-color:#d89873}
 .repair input{width:100%;min-height:44px;margin-bottom:10px}
 .repair .item{margin-bottom:12px}
+.sprintCounts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px 0}
+.sprintCounts div{padding:9px 2px;text-align:center;background:var(--lite);border:2px solid var(--ink);border-radius:9px;font-size:clamp(13px,3.7vw,17px)}
+.sprintCounts b{font-size:1.5em}
+.side button.next{font-size:clamp(14px,1.15vw,20px);padding:8px 4px;line-height:1.45}
 </style></body></html>
