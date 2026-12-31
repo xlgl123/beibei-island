@@ -31,7 +31,7 @@ el('login').onsubmit=async e=>{
   let [bank,snapshot]=await Promise.all([api('bank'),api('state')])
   courses=bank;revision=snapshot.rev;initial=snapshot.state
   let script=document.createElement('script')
-  script.src='study.js'
+  script.src='study.js?v=3'
   script.onerror=()=>{el('problem').textContent='加载失败，请重试'}
   script.onload=()=>{el('login')?.remove();el('identity').hidden=false;el('who').textContent=account;syncLabel('已同步')}
   document.body.append(script)
@@ -71,12 +71,12 @@ async function refreshState(){
  try{
   const d=await api('state')
   if(pending||busy)return
-  if(d.rev!==revision){blocked=true;syncLabel('云端有更新');if(confirm('另一设备更新了进度，加载最新进度并返回首页？')){st=d.state;revision=d.rev;blocked=false;go('home')}else return}
+  if(d.rev>revision){blocked=true;syncLabel('云端有更新');if(confirm('另一设备更新了进度，加载最新进度并返回首页？')){st=d.state;revision=d.rev;blocked=false;go('home')}else return}
   syncLabel('已同步')
  }catch{syncLabel('未能读取，点击重试')}
 }
 async function leave(){
- if(pending||busy){await push();if(pending||busy){syncLabel('未同步，请先处理');return}}
+ if(pending||busy){await push();if(pending||busy){if(!blocked)syncLabel('未同步，请先处理');return}}
  try{await api('logout','POST',{})}catch(err){if(err!==401){syncLabel('退出失败，请重试');return}}
  location.reload()
 }
@@ -84,3 +84,20 @@ window.addEventListener('beforeunload',e=>{if(pending||busy){e.preventDefault();
 window.addEventListener('online',()=>{if(pending)push()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending)push();else if(!document.hidden&&token&&window.go&&!blocked)refreshState()})
 if(new Date().getHours()>=18||new Date().getHours()<6)document.body.classList.add('night')
+const artReady=new Set()
+function loadIslandArt(){
+ const name=document.body.classList.contains('night')?'C2':'A2'
+ if(artReady.has(name))return
+ artReady.add(name)
+ const img=new Image()
+ img.onload=()=>document.body.classList.add('ready'+name)
+ img.onerror=()=>artReady.delete(name)
+ img.src=name+'.webp'
+}
+let artTheme=document.body.classList.contains('night')
+new MutationObserver(()=>{
+ const night=document.body.classList.contains('night')
+ if(night!==artTheme){artTheme=night;loadIslandArt()}
+}).observe(document.body,{attributes:true,attributeFilter:['class']})
+loadIslandArt()
+window.addEventListener('online',loadIslandArt)
