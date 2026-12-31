@@ -159,7 +159,8 @@ if(intro)t+=B('读完了，遮住关键词',"level=2;persist();go('quiz')",'prim
 else if(!checked&&m!==3)t+=row(B(m===4?'展开原文':'核对答案','check()','primary')+B('给我提示',"hint=true;persist();go('quiz')"))+(hint?'<p>首字提示　'+(blanks.length?blanks:r.keys).map(k=>esc(k[0])+'…').join('　')+'</p>':'')
 if(checked){
 let result=m===3?(options[answer[0]]===r?'选中了对应原文':'看看两项分别回答了什么问题'):long?(session.strict?(norm(answer[1])===norm(r.a)?'全文一致':'请对照原句'):'按下方要点检查遗漏'):m===4?'回想刚才有几处需要提示':blanks.map((k,i)=>(i+1)+'. '+esc(k)+(norm(k)===norm(answer[i])?' ✓':session.strict?' · 原句不同':' · 请自评')).join('　')
-t+='<div id="result" class="tint">'+result+'</div><details open><summary>原文与自评要点</summary><div class="text">'+esc(r.a)+'</div>'+r.keys.map(k=>'<label><input type=checkbox>'+esc(k)+'</label>').join('')+'</details><p class="sub">'+esc(r.source)+'</p>'+row((m===3&&options[answer[0]]!==r?['记入错题，下一题']:session.strict&&m!==4&&m!==3&&(long?norm(answer[1])!==norm(r.a):blanks.some((k,i)=>norm(k)!==norm(answer[i])))?['逐字有差异，加入错题']:['没记住','有点模糊','记住了','秒答']).map((v,j)=>B(v,'grade('+j+')',j===2?'primary':'')).join(''))}
+const checklist=m===1?'':r.keys.map(k=>'<label><input type=checkbox>'+esc(k)+'</label>').join('')
+t+='<div id="result" class="tint">'+result+'</div><details open><summary>'+(m===1?'查看原文':'原文与自评要点')+'</summary><div class="text">'+esc(r.a)+'</div>'+checklist+'</details><p class="sub">'+esc(r.source)+'</p>'+row((m===3&&options[answer[0]]!==r?['记入错题，下一题']:session.strict&&m!==4&&m!==3&&(long?norm(answer[1])!==norm(r.a):blanks.some((k,i)=>norm(k)!==norm(answer[i])))?['逐字有差异，加入错题']:['没记住','有点模糊','记住了','秒答']).map((v,j)=>B(v,'grade('+j+')',j===2?'primary':'')).join(''))}
 return box(t+'<details class="extra"><summary>笔记与出处</summary>'+esc(r.source)+'<textarea oninput="get(current()).note=this.value;save()">'+esc(s.note)+'</textarea></details>')}
 function toggleFav(el){let x=get(current());x.fav=!x.fav;el.innerHTML=icon(3)+(x.fav?'已收藏':'收藏');save()}
 function grade(g,sheetMode=false){
