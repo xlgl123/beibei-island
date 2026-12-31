@@ -336,7 +336,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',focus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -411,11 +411,11 @@ let next=nearestExam(),count=st.days[today()]||0,last=st.last,cur=last?db[last.i
 let map=[[12,6,32,29],[51,5,37,33],[6,39,39,26],[56,40,38,28],[24,65,41,25]].map(([x,y,w,h],i)=>{let c=courses[i],recent=recentPath(i),p=recent?(parseFloat(pathScore(recent,pathRows(recent)))||0)/100:c.rows.filter(mastered).length/c.rows.length;let n=c.rows.filter(practiced).length;return B(ornament(p)+(recent?'<span class="isle-count">闯关 '+pathScore(recent,pathRows(recent))+'</span>':n?'<span class="isle-count">'+n+'/'+c.rows.length+'</span>':''),'openCourse('+i+')','zone','aria-label="'+c.key+'" style="--ax:'+[69,72,88,70,65][i]+'%;--ay:'+[31,34,23,28,14][i]+'%;left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"')}).join('')
 return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+map+'</div><aside class="side"><div class="cat"></div><div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div><div class="tint"><b>'+icon(1)+ (cur?courses[cur.i].key:(next||courses[0]).key)+'</b><br>'+(cur?titleRun(last)+' · 已完成 '+last.pos+'/'+last.ids.length:'选择复习模式')+'</div>'+B((cur?'继续学习':'开始学习')+' '+icon(6),cur?'resume()':'openCourse('+Math.max(0,courses.indexOf(next))+')','primary')+B('今日计划与统计',"go('stats')",'flat')+B('考前冲刺'+(next?'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':''),'enterSprint()','next')+'</aside></div>'
 }
-function catalog(){return box(spread(heading('我的课程'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
+function catalog(){return box(spread(heading('我的课程'),B('随身笔记本','openFinder()'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
 function openCourse(i){let last=recentPath(i);subject=i;chapter=last?.chapter||'';priority=!!last?.priority;go('course')}
 const pool=()=>courses[subject].rows.filter(r=>(!chapter||r.chapter===chapter)&&(!priority||r.focus))
 function course(){let c=courses[subject],rs=pool()
-return box(spread(heading(c.key),B('课程列表',"go('list')"))+tally(rs)+'　<small>自由练习和闯关分开统计</small><div class="continues">'+continuePanel()+'</div>'+row('<select aria-label="章节" onchange="chapter=this.value;go(\'course\')"><option value="">全部章节</option>'+[...new Set(c.rows.map(r=>r.chapter))].map(t=>'<option '+(chapter===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+[['只练重点',priority,'priority'],['随机顺序',shuffle,'shuffle'],['逐字核对',strict,'strict']].map(([t,v,k])=>'<label><input type=checkbox '+(v?'checked':'')+' onchange="'+k+'=this.checked;go(\'course\')">'+t+'</label>').join(''))+'<p class="sub">共 '+rs.length+' 题 · 默认按要点自评 · 重点为复习建议</p>'+portal(rs)+row(B('连篇填空'+(st.sheets?.[runID(6)]?' · 第'+(st.sheets[runID(6)].order/6+1)+'页':''),"sheetStart()")+B('按讲义顺序阅读',"go('read')")+B('到期复习 '+rs.filter(due).length,"begin(pool().filter(due),5,'due')"))+grid(modes.map((m,i)=>B('<h2>'+m+'</h2><small>'+desc[i]+'</small>'+'本模式已练 '+subset(rs,i).filter(r=>stat(r).modes?.includes(i)).length+' / '+subset(rs,i).length+(slotMap()[runID(i)]?' · 继续':''),'begin(subset(pool(),'+i+'),'+i+')','card',subset(rs,i).length?'':'disabled')).join('')))}
+return box(spread(heading(c.key),B('搜题与笔记','openFinder(subject)'),B('课程列表',"go('list')"))+tally(rs)+'　<small>自由练习和闯关分开统计</small><div class="continues">'+continuePanel()+'</div>'+row('<select aria-label="章节" onchange="chapter=this.value;go(\'course\')"><option value="">全部章节</option>'+[...new Set(c.rows.map(r=>r.chapter))].map(t=>'<option '+(chapter===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+[['只练重点',priority,'priority'],['随机顺序',shuffle,'shuffle'],['逐字核对',strict,'strict']].map(([t,v,k])=>'<label><input type=checkbox '+(v?'checked':'')+' onchange="'+k+'=this.checked;go(\'course\')">'+t+'</label>').join(''))+'<p class="sub">共 '+rs.length+' 题 · 默认按要点自评 · 重点为复习建议</p>'+portal(rs)+row(B('连篇填空'+(st.sheets?.[runID(6)]?' · 第'+(st.sheets[runID(6)].order/6+1)+'页':''),"sheetStart()")+B('按讲义顺序阅读',"go('read')")+B('到期复习 '+rs.filter(due).length,"begin(pool().filter(due),5,'due')"))+grid(modes.map((m,i)=>B('<h2>'+m+'</h2><small>'+desc[i]+'</small>'+'本模式已练 '+subset(rs,i).filter(r=>stat(r).modes?.includes(i)).length+' / '+subset(rs,i).length+(slotMap()[runID(i)]?' · 继续':''),'begin(subset(pool(),'+i+'),'+i+')','card',subset(rs,i).length?'':'disabled')).join('')))}
 function sheetState(){st.sheets??={};return st.sheets[runID(6)]??={order:0,items:{}}}
 function sheetStart(){if(!pool().length)return say('当前范围没有题目');order=sheetState().order;go('sheet')}
 function sheet(){
@@ -637,11 +637,69 @@ function reviewDesk(){
   const label=due(r)?'现在可练':time.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 回顾'
   return '<details class="item"><summary><small>'+esc(courses[r.i].key)+' · 错 '+x.errors+' 次 · '+(x.recheck?'待巩固':'待纠正')+' · '+label+'</small><br>'+esc(r.q)+'</summary><p>上次失误　'+esc(x.old)+'</p><div class="text">'+esc(r.a)+'</div><p>'+esc(r.source)+'</p><p>'+esc(x.note)+'</p>'+B('单题重练',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+'</details>'
  }).join('')
- return box(spread(heading('错题本 · '+rs.length),picker)+'<div class="tint">独立答对一次，进入待巩固。通常隔 10 分钟再独立答对，才移出错题本。提前练不跳过间隔，用提示后重新计次。</div>'+'<div class="reviewActions">'+launch(true)+launch(false)+B('刷新到期题',"go('wrong')",'flat')+'</div><div class="reviewTabs">'+tabs+'</div>'+(list||'<p>这组暂时没有错题。</p>'))
+ return box(spread(heading('错题本 · '+rs.length),B('易错词自测','openFinder(filter,2)'),picker)+'<div class="tint">独立答对一次，进入待巩固。通常隔 10 分钟再独立答对，才移出错题本。提前练不跳过间隔，用提示后重新计次。</div>'+'<div class="reviewActions">'+launch(true)+launch(false)+B('刷新到期题',"go('wrong')",'flat')+'</div><div class="reviewTabs">'+tabs+'</div>'+(list||'<p>这组暂时没有错题。</p>'))
 }
 
+const finder={course:'',tab:0,q:'',page:0}
+function weakWords(r){
+ const p=stat(r).practice||{}
+ return [...new Set(r.keys)].filter(k=>p['#'+k]>0).sort((a,b)=>p['#'+b]-p['#'+a])
+}
+function openFinder(i='',tab=0){
+ Object.assign(finder,{course:String(i),tab,q:'',page:0});go('finder')
+}
+function finderPanel(){
+ const subjects=courses.map((c,i)=>'<option value="'+i+'" '+(finder.course===String(i)?'selected':'')+'>'+esc(c.key)+'</option>').join('')
+ return box(spread(heading('随身笔记本'),B('返回课程',"go('list')",'flat'))+
+ '<div class="findBar"><select aria-label="笔记科目" onchange="finder.course=this.value;findAgain()"><option value="">全部科目</option>'+subjects+'</select><input type="search" aria-label="搜索题库和笔记" placeholder="搜题目、答案、章节、笔记" value="'+esc(finder.q)+'" oninput="finder.q=this.value;findAgain()"></div><div id="matches">'+findList()+'</div>')
+}
+function findAgain(tab=finder.tab,p=0){
+ finder.tab=tab;finder.page=p;$('#matches').innerHTML=findList()
+}
+function findList(){
+ const words=finder.q.trim().normalize('NFKC').toLowerCase().split(/\s+/)
+ const rs=all.filter(r=>(!finder.course||r.i===+finder.course)&&(!finder.q.trim()||words.every(w=>[r.q,r.a,r.chapter,stat(r).note].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(w)))))
+ const groups=[rs,rs.filter(r=>String(stat(r).note||'').trim()),rs.filter(r=>weakWords(r).length),rs.filter(r=>stat(r).fav)]
+ const rows=groups[finder.tab],n=rows.length,limit=12,p=Math.min(finder.page,Math.max(0,Math.ceil(n/limit)-1))
+ if(finder.tab===2)rows.sort((a,b)=>weakWords(b).length-weakWords(a).length)
+ const tabs=['全部','笔记','易错词','收藏'].map((v,i)=>B(v+' '+groups[i].length,'findAgain('+i+')',i===finder.tab?'sel':'','aria-pressed="'+(i===finder.tab)+'"')).join('')
+ const cards=rows.slice(p*limit,p*limit+limit).map(r=>{
+  const w=weakWords(r).length,id="'"+r.id+"'"
+  return '<details class="item pocket" ontoggle="if(this.open&&!this.querySelector(\'textarea\'))fillNote(this,'+id+')"><summary><small>'+esc(courses[r.i].key)+' · '+esc(r.chapter)+(w?' · 易错词 '+w:'')+(String(stat(r).note||'').trim()?' · 有笔记':'')+'</small><br>'+esc(r.q)+'</summary></details>'
+ }).join('')
+ const jump=d=>"findAgain(finder.tab,"+(p+d)+");window.scrollTo(0,0)"
+ return '<div class="reviewTabs">'+tabs+'</div><small>'+(finder.tab===2?'按含易错词的题数统计。正常练习填对后，易错标记会逐步消退。':'展开题目可写笔记，原文默认收起。')+'</small>'+
+ (cards||'<p>这里还没有匹配的题目。试试其他分类或关键词。</p>')+
+ (n>limit?spread(p?B('上一页',jump(-1)):'','<small>'+(p+1)+' / '+Math.ceil(n/limit)+'</small>',(p+1)*limit<n?B('下一页',jump(1)):''):'')
+}
+function fillNote(card,id){
+ const r=db[id],terms=weakWords(r),arg="'"+id+"'"
+ const drills=terms.map((k,j)=>{
+  const p=r.a.indexOf(k)
+  const mask=t=>esc(t.replaceAll(k,'＿＿'))
+  const context=p<0?'':(p>30?'…':'')+mask(r.a.slice(Math.max(0,p-30),p))+'【　】'+mask(r.a.slice(p+k.length,p+k.length+30))+(r.a.length>p+k.length+30?'…':'')
+  return '<div class="tryWord"><p>'+context+'</p><input autocomplete="off" aria-label="易错词第'+(j+1)+'空" placeholder="回忆原词" oninput="this.parentNode.lastElementChild.textContent=\'\'">'+B('核对','testWord(this,'+arg+','+r.keys.indexOf(k)+')')+'<div role="status"></div></div>'
+ }).join('')
+ card.insertAdjacentHTML('beforeend',(drills?'<div class="tint"><b>易错词自测</b><br><small>仅供回忆，不计分，不保存试填内容。</small>'+drills+'</div>':'')+
+ '<details><summary>查看原文与出处</summary><div class="text">'+esc(r.a)+'</div><small>'+esc(r.source)+'</small></details>'+
+ '<label>我的笔记<textarea placeholder="写下易混点或自己的口诀" oninput="editNote(this,'+arg+')">'+esc(stat(r).note)+'</textarea></label>'+B('练这题',"begin([db["+arg+"]],0,'single:"+id+"')"))
+}
+function editNote(field,id){
+ const x=get(db[id]),before=!!String(x.note||'').trim()
+ x.note=field.value;save()
+ if(before!==!!x.note.trim()){
+  const root=$('#matches'),old=root.querySelector('.reviewTabs button:nth-child(2)')
+  old.textContent='笔记 '+(Number(old.textContent.split(' ').pop())+(before?-1:1))
+  const badge=field.closest('.pocket').querySelector('summary small')
+  badge.textContent=badge.textContent.replace(/ · 有笔记$/,'')+(before?'':' · 有笔记')
+ }
+}
+function testWord(btn,id,i){
+ const k=db[id].keys[i],v=btn.previousElementSibling.value
+ btn.nextElementSibling.textContent=(match(k,v)?'匹配成功 · ':'原文用词 · ')+k
+}
 function library(){let wrong=route==='wrong',rs=all.filter(r=>stat(r)[wrong?'wrong':'fav']&&(!filter||r.i===Number(filter)))
-return box(spread(heading((wrong?'错题本':'我的收藏')+' · '+rs.length),B('开始复习','reviewLib()','primary'))+'<select aria-label="筛选科目" onchange="filter=this.value;go(route)"><option value="">全部科目</option>'+courses.map((c,i)=>'<option value="'+i+'" '+(filter===String(i)?'selected':'')+'>'+c.key+'</option>').join('')+'</select>'+(rs.map(r=>{let s=stat(r);return '<details class="item"><summary>'+courses[r.i].key+' · '+esc(r.q)+'</summary>'+(wrong?'错过 '+s.errors+' 次，上次作答 '+esc(s.old):'')+'<div class="text">'+esc(r.a)+'</div><p>'+esc(r.source)+'</p><p>'+esc(s.note)+'</p>'+row(B('重练',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+(!wrong?B('移出收藏',"st.log['"+r.id+"'].fav=false;save();go(route)"):'') )+'</details>'}).join('')||'<p>这里暂时没有题目。</p>'))}
+return box(spread(heading((wrong?'错题本':'我的收藏')+' · '+rs.length),B('随身笔记本','openFinder()'),B('开始复习','reviewLib()','primary'))+'<select aria-label="筛选科目" onchange="filter=this.value;go(route)"><option value="">全部科目</option>'+courses.map((c,i)=>'<option value="'+i+'" '+(filter===String(i)?'selected':'')+'>'+c.key+'</option>').join('')+'</select>'+(rs.map(r=>{let s=stat(r);return '<details class="item"><summary>'+courses[r.i].key+' · '+esc(r.q)+'</summary>'+(wrong?'错过 '+s.errors+' 次，上次作答 '+esc(s.old):'')+'<div class="text">'+esc(r.a)+'</div><p>'+esc(r.source)+'</p><p>'+esc(s.note)+'</p>'+row(B('重练',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+(!wrong?B('移出收藏',"st.log['"+r.id+"'].fav=false;save();go(route)"):'') )+'</details>'}).join('')||'<p>这里暂时没有题目。</p>'))}
 function reviewLib(){begin(all.filter(r=>stat(r)[route==='wrong'?'wrong':'fav']&&(!filter||r.i===Number(filter))),route==='wrong'?5:0,route+filter)}
 
 const colors=['','蜜桃苏打','薄荷汽水','芋泥牛乳'],pets=['仓鼠','三花猫','垂耳兔','小熊','企鹅']
