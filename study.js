@@ -20,7 +20,7 @@ const phaseIds=[1,2,3,4,5]
 const trackKey=()=>runID(1,'path')
 const pathData=()=>st.paths?.[trackKey()]||{marks:{},unlocked:1}
 const phaseSlot=n=>trackKey()+':'+n
-const titleRun=v=>v.cards?'口袋卡':v.sprint?'考前冲刺':v.stage?'第 '+v.stage+' 关 · '+phases[v.stage-1]:modes[v.m]
+const titleRun=v=>v.gap?'章节查漏':v.cards?'口袋卡':v.sprint?'考前冲刺':v.stage?'第 '+v.stage+' 关 · '+phases[v.stage-1]:modes[v.m]
 const pct=(a,b)=>a===0?'0%':a===b?'100%':(100*a/b<0.1?'不足 0.1':Math.floor(1000*a/Math.max(1,b))/10)+'%'
 function phaseInfo(p,n,rs){
  const value=r=>p.marks[r.id]?.[n-1]||0
@@ -300,7 +300,7 @@ function dashboard(){
  for(const r of all){let k=courses[r.i].key+' · '+r.chapter;chapters.set(k,(chapters.get(k)||0)+(stat(r).wrong?1:0))}
  let weak=[...chapters].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5)
  let top=all.filter(r=>stat(r).errors).sort((a,b)=>stat(b).errors-stat(a).errors).slice(0,5)
- return box(spread(heading('今日计划'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>优先临考科目的错题、到期题与重点。目标可在设置调整。</small>'+grid(plan||'今天的计划已完成，可以自由复习。'))+
+ return box(spread(heading('今日计划'),B('章节查漏','gapOpen(Math.max(0,courses.indexOf(nearestExam())))'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>优先临考科目的错题、到期题与重点。目标可在设置调整。</small>'+grid(plan||'今天的计划已完成，可以自由复习。'))+
  box(heading('学习记录')+'近 28 天 · 每格为练习次数<div class="calendar">'+timeline+'</div><p>近七天自评通过率（从更新日起统计）</p>'+days.slice(-7).map(day=>day.slice(-5)+' '+rate(day)).join('　')+'<p>今日有效学习 '+Math.floor((history[today()]?.seconds||0)/60)+' 分钟 · 仅计活跃答题页</p>'+
  grid(courses.map((c,i)=>B('<b>'+c.key+'</b>'+tally(c.rows)+'<small>剩余未练 '+c.rows.filter(r=>!practiced(r)).length+'</small>','openCourse('+i+')','card')).join('')))+
  box(heading('易错章节')+(weak.map(([k,n])=>esc(k)+' · '+n+' 道待复习').join('<br>')||'暂时没有待复习错题。')+'<hr><h2>历史易错题</h2>'+top.map(r=>B(esc(r.q)+' · '+stat(r).errors+' 次',"begin([db['"+r.id+"']],0,'single:"+r.id+"')",'card')).join(''))
@@ -312,7 +312,7 @@ function diary(){
 let activity=Date.now()
 for(let event of ['pointerdown','keydown','scroll'])window.addEventListener(event,()=>activity=Date.now(),{passive:true})
 setInterval(()=>{
- if(!document.hidden&&['quiz','sheet'].includes(route)&&Date.now()-activity<60000){
+ if(!document.hidden&&(['quiz','sheet'].includes(route)||route==='paper'&&!paperNow()?.done)&&Date.now()-activity<60000){
   let d=diary();d.seconds+=10
   if(d.seconds%60===0)save()
  }
@@ -336,7 +336,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',focus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){fitting=null;if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){fitting=null;if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -414,8 +414,63 @@ return '<div class="home"><div class="map"><i class="wave"></i><i class="wave tw
 function catalog(){return box(spread(heading('我的课程'),B('随身笔记本','openFinder()'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
 function openCourse(i){let last=recentPath(i);subject=i;chapter=last?.chapter||'';priority=!!last?.priority;go('course')}
 const pool=()=>courses[subject].rows.filter(r=>(!chapter||r.chapter===chapter)&&(!priority||r.focus))
+const answered=r=>!!(stat(r).count||stat(r).stageTries)
+const gapNames=['全部章节','有未答重点','有错题','整章未答']
+let gapFilter=0
+function gapOpen(i){
+ subject=i;gapFilter=0;go('gaps')
+}
+function gapGroups(){
+ const groups=new Map()
+ for(const r of courses[subject].rows){
+  if(!groups.has(r.chapter))groups.set(r.chapter,[])
+  groups.get(r.chapter).push(r)
+ }
+ return [...groups.values()]
+}
+function gapStats(rs){
+ const done=rs.filter(answered).length,read=rs.filter(r=>!answered(r)&&stat(r).read).length
+ return {done,read,fresh:rs.length-done-read,focus:rs.filter(r=>r.focus&&!answered(r)).length,wrong:rs.filter(r=>stat(r).wrong).length}
+}
+function gapMeter(rs){
+ const s=gapStats(rs)
+ return '<div class="gapMeter" aria-hidden="true"><i style="width:'+100*s.done/rs.length+'%"></i><i style="width:'+100*s.read/rs.length+'%"></i></div>'+
+ '<small>已答 '+s.done+'　仅初读 '+s.read+'　未练 '+s.fresh+'</small>'
+}
+function gapSlot(j,n){return 'gap:'+subject+':'+j+':'+n}
+function gapRows(rs,n){
+ return rs.filter(r=>n===2?stat(r).wrong&&due(r):!answered(r)&&!stat(r).wrong&&(!n||r.focus))
+}
+function gapPractice(j,n){
+ const slot=gapSlot(j,n),saved=slotMap()[slot]
+ if(saved)return resume(saved)
+ const rs=gapGroups()[j]
+ chapter=rs[0].chapter;priority=n===1;strict=shuffle=false
+ const rows=gapRows(rs,n).slice(0,10)
+ if(!rows.length)return go('gaps')
+ session={gap:true,slot,m:0,c:subject,chapter,priority,strict,shuffle,label:chapter+' · '+['未答','未答重点','到期错题'][n],ids:rows.map(r=>r.id),pos:0,first:rows.length,ok:0}
+ next()
+}
+function gapDesk(){
+ const c=courses[subject],s=gapStats(c.rows),groups=gapGroups()
+ const tabs=gapNames.map((t,i)=>B(t,'gapFilter='+i+";go('gaps')",gapFilter===i?'sel':'')).join('')
+ const cards=groups.map((rs,j)=>{
+  const a=gapStats(rs),title=rs[0].chapter
+  if(![true,a.focus,a.wrong,!a.done][gapFilter])return ''
+  const actions=['练未答','练未答重点','练到期错题'].map((v,n)=>{
+   const saved=slotMap()[gapSlot(j,n)],count=gapRows(rs,n).length
+   if(!saved&&(!count||n===0&&count===gapRows(rs,1).length))return ''
+   return B(saved?'继续'+v.slice(1)+' '+saved.pos+'/'+saved.ids.length:v+' '+Math.min(10,count),'gapPractice('+j+','+n+')',n===1?'primary':'')
+  }).join('')
+  return '<div class="item"><b>'+esc(title)+'</b>'+gapMeter(rs)+'<p>未答重点 '+a.focus+' · 错题 '+a.wrong+'</p>'+row(actions+B('选本章','chapter=gapGroups()['+j+'][0].chapter;priority=false;go(\'course\')','flat'))+'</div>'
+ }).join('')
+ const picker='<select aria-label="查漏科目" onchange="gapOpen(+this.value)">'+courses.map((v,i)=>'<option value="'+i+'" '+(i===subject?'selected':'')+'>'+esc(v.key)+'</option>').join('')+'</select>'
+ return box(spread(heading('章节查漏'),picker,B('返回课程','openCourse(subject)'))+
+ '<div class="tint"><b>答过 '+s.done+' / '+c.rows.length+' 题 · '+groups.length+' 章</b>'+gapMeter(c.rows)+'<p>未答重点 '+s.focus+' · 错题 '+s.wrong+'</p></div>'+
+ '<p class="sub">按自由练习和闯关自评统计。初读和小测单独记录。每组最多 10 题，错题到期后再练。</p><div class="reviewTabs">'+tabs+'</div>'+(cards||'<p>当前没有符合条件的章节。</p>'))
+}
 function course(){let c=courses[subject],rs=pool()
-return box(spread(heading(c.key),B('搜题与笔记','openFinder(subject)'),B('课程列表',"go('list')"))+tally(rs)+'　<small>自由练习和闯关分开统计</small><div class="continues">'+continuePanel()+'</div>'+row('<select aria-label="章节" onchange="chapter=this.value;go(\'course\')"><option value="">全部章节</option>'+[...new Set(c.rows.map(r=>r.chapter))].map(t=>'<option '+(chapter===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+[['只练重点',priority,'priority'],['随机顺序',shuffle,'shuffle'],['逐字核对',strict,'strict']].map(([t,v,k])=>'<label><input type=checkbox '+(v?'checked':'')+' onchange="'+k+'=this.checked;go(\'course\')">'+t+'</label>').join(''))+'<p class="sub">共 '+rs.length+' 题 · 默认按要点自评 · 重点为复习建议</p>'+portal(rs)+row(B(paperNow()?(paperNow().done?'小测结果':'继续小测'):'闭卷小测',"go('paperMenu')")+B('口袋卡',"go('decks')",'primary')+B('连篇填空'+(st.sheets?.[runID(6)]?' · 第'+(st.sheets[runID(6)].order/6+1)+'页':''),"sheetStart()")+B('按讲义顺序阅读',"go('read')")+B('到期复习 '+rs.filter(due).length,"begin(pool().filter(due),5,'due')"))+grid(modes.map((m,i)=>B('<h2>'+m+'</h2><small>'+desc[i]+'</small>'+'本模式已练 '+subset(rs,i).filter(r=>stat(r).modes?.includes(i)).length+' / '+subset(rs,i).length+(slotMap()[runID(i)]?' · 继续':''),'begin(subset(pool(),'+i+'),'+i+')','card',subset(rs,i).length?'':'disabled')).join('')))}
+return box(spread(heading(c.key),B('章节查漏','gapOpen(subject)'),B('搜题与笔记','openFinder(subject)'),B('课程列表',"go('list')"))+tally(rs)+'　<small>自由练习和闯关分开统计</small><div class="continues">'+continuePanel()+'</div>'+row('<select aria-label="章节" onchange="chapter=this.value;go(\'course\')"><option value="">全部章节</option>'+[...new Set(c.rows.map(r=>r.chapter))].map(t=>'<option '+(chapter===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+[['只练重点',priority,'priority'],['随机顺序',shuffle,'shuffle'],['逐字核对',strict,'strict']].map(([t,v,k])=>'<label><input type=checkbox '+(v?'checked':'')+' onchange="'+k+'=this.checked;go(\'course\')">'+t+'</label>').join(''))+'<p class="sub">共 '+rs.length+' 题 · 默认按要点自评 · 重点为复习建议</p>'+portal(rs)+row(B(paperNow()?(paperNow().done?'小测结果':'继续小测'):'闭卷小测',"go('paperMenu')")+B('口袋卡',"go('decks')",'primary')+B('连篇填空'+(st.sheets?.[runID(6)]?' · 第'+(st.sheets[runID(6)].order/6+1)+'页':''),"sheetStart()")+B('按讲义顺序阅读',"go('read')")+B('到期复习 '+rs.filter(due).length,"begin(pool().filter(due),5,'due')"))+grid(modes.map((m,i)=>B('<h2>'+m+'</h2><small>'+desc[i]+'</small>'+'本模式已练 '+subset(rs,i).filter(r=>stat(r).modes?.includes(i)).length+' / '+subset(rs,i).length+(slotMap()[runID(i)]?' · 继续':''),'begin(subset(pool(),'+i+'),'+i+')','card',subset(rs,i).length?'':'disabled')).join('')))}
 function paperNow(){return st.papers?.[subject]}
 function paperNew(size){
  const cards=mix(pool().slice()).map(r=>{
@@ -539,7 +594,7 @@ function mix(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+
 const practiced=r=>!!(stat(r).count||stat(r).stageTries||stat(r).read)
 function tally(rs){
  let n=rs.filter(practiced).length
- return bar(n,rs.length)+'已练 '+n+' / '+rs.length+ '　自由练习满级 '+rs.filter(mastered).length
+ return bar(n,rs.length)+'已练 '+n+' / '+rs.length+' · 其中仅初读 '+(n-rs.filter(answered).length)+ '　自由练习满级 '+rs.filter(mastered).length
 }
 function runID(m,kind='course'){
  return [kind,subject,courses[subject].rows.findIndex(r=>r.chapter===chapter),+priority,m].join(':')
@@ -675,7 +730,7 @@ function quiz(){
 if(session.cards){blanks=[];return deckCard(current())}
 let r=current(),m=session.m,s=stat(r),n=session.pos+1;blanks=[]
 let intro=session.stage===1||m===1&&level===1&&!choiceKey(r),long=m===2||m===1&&level===5&&(!choiceKey(r)||session.stage)||session.stage===4
-let t=spread(buddy()+B(session.sprint?'冲刺清单':session.stage?'关卡':'返回课程',session.sprint?'enterSprint('+session.c+')':session.stage?"go('path')":"go('course')",'flat')+'<b>'+titleRun(session)+'　'+n+' / '+session.ids.length+'</b>',row(B(focus?'退出专注':'专注',"focus=!focus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(session.stage===1?' · 阅读':session.strict?' · 逐字':' · 自评')+(session.stage?'':' · Lv.'+level)+'</p>'
+let t=spread(buddy()+B(session.gap?'章节查漏':session.sprint?'冲刺清单':session.stage?'关卡':'返回课程',session.gap?"go('gaps')":session.sprint?'enterSprint('+session.c+')':session.stage?"go('path')":"go('course')",'flat')+'<b>'+titleRun(session)+'　'+n+' / '+session.ids.length+'</b>',row(B(focus?'退出专注':'专注',"focus=!focus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(session.stage===1?' · 阅读':session.strict?' · 逐字':' · 自评')+(session.stage?'':' · Lv.'+level)+'</p>'
 if(session.sprint)t+='<small class="tint">'+(sprintNames[session.why?.[session.pos]]||'考前冲刺')+'</small>'
 let question=esc(r.q)
 let body=''
@@ -712,7 +767,7 @@ if(!sheetMode&&session.strict&&session.m!==4&&session.m!==3&&pass&&(blanks.lengt
 let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++
 if(!sheetMode&&[0,1,5].includes(session.m)&&blanks.length)rememberTerms(r,x,blanks,answer,session.strict)
 let now=Date.now(),first=!x.count&&!x.stageTries,earned=0
-if(!pass){if(session.cards)(session.missed??=[]).push(r.id);x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:(session.m===2?answer.slice(0,2):answer).join(' / ')||'口头回忆';if(!session.stage&&!session.sprint&&!session.cards&&g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
+if(!pass){if(session.cards)(session.missed??=[]).push(r.id);x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:(session.m===2?answer.slice(0,2):answer).join(' / ')||'口头回忆';if(!session.stage&&!session.sprint&&!session.cards&&!session.gap&&g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
 else session.ok++
 if(!session.stage){
 x.modes=[...new Set([...(x.modes||[]),sheetMode?6:session.m])];x.count=(x.count||0)+1;x.lv=pass?Math.min(5,level+(hint?0:g===3&&session.m!==1?2:1)):Math.max(1,level-1)
@@ -727,7 +782,8 @@ if((session.stage===5&&pass&&!hint||!session.stage&&x.lv===5)&&!x.medal){earned+
 if(session.m===2&&pass&&!hint&&!x.big){earned+=15;x.big=true}
 session.reaction=pass&&!hint?'joy':'rest';if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet&&!session.cards)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
 }
-function done(){if(session.cards)return deckFinish();if(session.sprint)return sprintEnd();if(session.stage)return stageFinish();
+function done(){if(session.gap)return box(buddy()+heading('本组查漏完成')+esc(session.label)+'<p>自评通过 '+session.ok+' / '+session.pos+' 题</p>'+gapMeter(pool())+row(B('继续查漏',"go('gaps')",'primary')+B('回到课程',"go('course')")))
+if(session.cards)return deckFinish();if(session.sprint)return sprintEnd();if(session.stage)return stageFinish();
 if(session.slot?.startsWith('review')){
  let rs=[...new Set(session.ids)].map(id=>db[id]),left=rs.filter(r=>stat(r).wrong),wait=left.filter(r=>stat(r).recheck).length
  return box(buddy()+heading('这组复习完成啦')+'<p>共 '+rs.length+' 题 · 已移出 '+(rs.length-left.length)+' · 待巩固 '+wait+' · 待纠正 '+(left.length-wait)+'</p>'+row(B('回错题本',"go('wrong')",'primary')+B('今日计划',"go('stats')")))
