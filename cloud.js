@@ -31,7 +31,7 @@ el('login').onsubmit=async e=>{
   let [bank,snapshot]=await Promise.all([api('bank'),api('state')])
   courses=bank;revision=snapshot.rev;initial=snapshot.state
   let script=document.createElement('script')
-  script.src='study.js?v=3'
+  script.src='study.js?v=4'
   script.onerror=()=>{el('problem').textContent='加载失败，请重试'}
   script.onload=()=>{el('login')?.remove();el('identity').hidden=false;el('who').textContent=account;syncLabel('已同步')}
   document.body.append(script)

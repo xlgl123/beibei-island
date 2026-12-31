@@ -1,3 +1,140 @@
+// Spaced cloze practice. Slots store their own answer-key order.
+let lockedKeys=null,legacyDraft=false
+const clean=t=>String(t??'').normalize('NFKC').toLowerCase().replace(/[，。！？；、：,;:!?“”‘’（）()\s]/gu,'').replace(/\.$/,'')
+function digits(s){
+ const d='零一二三四五六七八九'
+ s=s.replaceAll('两','二').replaceAll('〇','零')
+ if(!/[十百千]/.test(s))return Array.from(s,c=>d.indexOf(c)).join('')
+ let sum=0,k=0
+ for(let c of s){if(d.includes(c))k=d.indexOf(c);else{sum+=(k||1)*({十:10,百:100,千:1000})[c];k=0}}
+ return String(sum+k)
+}
+function numeric(t){
+ return String(t??'').normalize('NFKC').replace(/百分之([零〇一二三四五六七八九十百两]+|\d+)/g,(_,v)=>(/^\d+$/.test(v)?v:digits(v))+'%')
+ .replace(/[零〇一二三四五六七八九十百千两]+(?=个月|个工作日|年|月|日|天|周|小时|人|元|倍|%|万元|条|款|项)/g,digits)
+}
+function choiceKey(r){return r.keys.find(k=>/^[A-E](?:[、,， ]?[A-E])*$/.test(k)&&/[AＡ]/.test(r.q)&&/[BＢ]/.test(r.q))}
+const synonyms=[['待证事实','证明对象'],['主要事实','实体要件事实'],['辅助事实','证据事实']]
+function match(k,t,exact=false){
+ if(!String(t??'').trim())return false
+ if(clean(k)===clean(t))return true
+ if(exact)return false
+ if(/^[A-E](?:[、,， ]?[A-E])*$/.test(k)&&/^[a-e]+$/.test(clean(t)))return [...clean(t)].sort().join('')===[...clean(k)].sort().join('')
+ if(clean(numeric(k))===clean(numeric(t)))return true
+ if(synonyms.some(g=>g.includes(clean(k))&&g.includes(clean(t))))return true
+ if(!k.includes('、')||/先后|依次|顺序|阶段|流程/.test(k))return false
+ const split=s=>numeric(s).split(/[、,，;；]/).map(clean).sort()
+ return JSON.stringify(split(k))===JSON.stringify(split(t))
+}
+function candidates(r,n){
+ const x=stat(r),tries=x.practice||{},seen=x.exposures||{}
+ const scored=r.keys.map((k,i)=>{
+  const p=r.a.indexOf(k),repeated=r.a.indexOf(k,p+k.length)!==-1
+  let score=10/(i+1)+(k.length>=2&&k.length<=12?4:0)
+  if(/不得|应当|可以|除外|必须|以上|以下|\d|期限|个月/.test(k))score+=4
+  if(n===1&&k.length>14)score-=6
+  if(r.q.includes(k))score-=18
+  if(repeated)score-=6
+  let hits=seen['#'+k]||0,weak=tries['#'+k]||0
+  return {k,p,score:score+weak*32-hits*22}
+ }).sort((a,b)=>b.score-a.score)
+ const eligible=scored.filter(o=>!r.q.includes(o.k));return (eligible.length?eligible:scored).map(v=>v.k)
+}
+function rememberTerms(r,x,keys,answers,exact){
+ x.exposures??={};x.practice??={}
+ keys.forEach((k,i)=>{
+  const id='#'+k
+  x.exposures[id]=(x.exposures[id]||0)+1
+  if(!String(answers[i]??'').trim()&&!exact)return
+  const next=(x.practice[id]||0)+(match(k,answers[i],exact)?-1:1)
+  if(next<=0)delete x.practice[id];else x.practice[id]=Math.min(3,next)
+ })
+}
+function diffWord(k,t,exact){
+ if(match(k,t,exact))return '<mark>'+esc(k)+' ✓</mark>'
+ if(!t)return esc(k)+' · 未填'
+ let l=0,h=0
+ while(l<k.length&&k[l]===t[l])l++
+ while(h<Math.min(k.length,t.length)-l&&k[k.length-h-1]===t[t.length-h-1])h++
+ const show=s=>esc(s.slice(0,l))+'<span class="miss">'+(esc(s.slice(l,s.length-h))||'∅')+'</span>'+esc(s.slice(s.length-h))
+ return show(String(t))+' → '+show(k)+(exact?'':' · 请自评')
+}
+function reviewEssay(r){
+ const text=answer[1]||''
+ if(!text.trim())return '口述练习 · 展开原文自行核对'
+ const found=r.keys.filter(k=>clean(numeric(text)).includes(clean(numeric(k))))
+ return '匹配到 '+found.length+' / '+r.keys.length+' 个关键词，仅供查漏，请自行判断含义和否定词。'+
+ '<div>'+r.keys.map(k=>found.includes(k)?'<mark>'+esc(k)+'</mark>':'<span class="miss">'+esc(k)+'</span>').join('　')+'</div>'
+}
+function reportBox(r){
+ return '<details class="extra"><summary>题目纠错</summary><p>只提交题号、问题类型和说明，请勿填写个人信息。</p><select aria-label="问题类型"><option>挖空不合理</option><option>题干提示答案</option><option>原文或答案疑问</option><option>判分问题</option><option>其他</option></select><textarea maxlength="500" placeholder="哪里有问题？可留空"></textarea>'+
+ B(typeof api==='function'?'提交纠错':'下载纠错单',"sendReport(this,'"+r.id+"')")+'<span role="status"></span></details>'
+}
+async function sendReport(btn,id){
+ let panel=btn.closest('details'),el=panel.querySelector('span'),item={id,type:panel.querySelector('select').value,note:panel.querySelector('textarea').value}
+ if(typeof api!=='function'){
+  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(item)],{type:'application/json'}));a.download='背背岛纠错-'+id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);return
+ }
+ btn.disabled=true
+ try{await api('feedback','POST',item);el.textContent=' 已收到，题号 '+id;btn.textContent='已提交'}
+ catch(e){el.textContent=e===429?' 反馈过于频繁，请稍后再试':' 提交失败，请检查网络或登录状态';btn.disabled=false}
+}
+function planRows(){
+ slotMap()
+ let active=courses.filter(c=>new Date(c.date+'T'+c.end)>new Date())
+ if(!active.length)active=courses
+ let remaining=Math.max(0,st.goal-(st.days[today()]||0))
+ let lists=active.map(c=>{
+  let days=Math.max(1,Math.ceil((exam(c)-Date.now())/86400000))
+  let choices=c.rows.filter(r=>due(r)||stat(r).wrong||!practiced(r)||!mastered(r))
+  const rank=r=>stat(r).wrong?0:due(r)?1:!practiced(r)&&r.focus?2:!practiced(r)?3:4
+  choices.sort((a,b)=>rank(a)-rank(b)||(stat(a).due||0)-(stat(b).due||0))
+  return {c,choices,limit:Math.max(choices.filter(r=>rank(r)<2).length,Math.ceil(c.rows.filter(r=>!practiced(r)).length/days)),list:[]}
+ })
+ for(let it of lists){let n=Math.min(remaining,it.limit);it.list=it.choices.splice(0,n);remaining-=it.list.length}
+ for(let it of lists){let add=it.choices.filter(r=>!practiced(r)).slice(0,remaining);it.list.push(...add);remaining-=add.length}
+ return lists
+}
+function startPlan(i){
+ let c=courses[i],rs=planRows().find(o=>o.c===c)?.list||[]
+ subject=i;chapter='';priority=shuffle=strict=false
+ begin(rs,0,'plan'+today())
+}
+function dashboard(){
+ let n=st.days[today()]||0,history=st.history||{},d=new Date(),days=[]
+ for(let i=0;i<28;i++){days.unshift(d.toLocaleDateString('sv-SE'));d.setDate(d.getDate()-1)}
+ let streak=0;d=new Date();if(!n)d.setDate(d.getDate()-1)
+ while(st.days[d.toLocaleDateString('sv-SE')]){streak++;d.setDate(d.getDate()-1)}
+ let plan=planRows().map(({c,list})=>{
+  let i=courses.indexOf(c),slot=ongoing(i).find(v=>v.slot.startsWith('plan'+today()+':'))
+  if(!slot&&!list.length)return ''
+  let review=list.filter(practiced).length
+  return B('<b>'+c.key+'</b><small>'+c.date.slice(5)+' · '+(slot?'继续 '+slot.pos+' / '+slot.ids.length:'复习 '+review+' 题 · 新学 '+(list.length-review)+' 题')+'</small>','startPlan('+i+')','card')
+ }).join('')
+ let rate=day=>history[day]?.n?Math.round(100*history[day].ok/history[day].n)+'%':'—'
+ let timeline=days.map(day=>'<div class="day" style="background:'+(st.days[day]?'var(--lite)':'transparent')+'"><small>'+day.slice(-5)+'</small><br><b>'+(st.days[day]||0)+'</b></div>').join('')
+ let chapters=new Map()
+ for(const r of all){let k=courses[r.i].key+' · '+r.chapter;chapters.set(k,(chapters.get(k)||0)+(stat(r).wrong?1:0))}
+ let weak=[...chapters].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5)
+ let top=all.filter(r=>stat(r).errors).sort((a,b)=>stat(b).errors-stat(a).errors).slice(0,5)
+ return box(spread(heading('今日计划'),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>优先临考科目的错题、到期题与重点。目标可在设置调整。</small>'+grid(plan||'今天的计划已完成，可以自由复习。'))+
+ box(heading('学习记录')+'近 28 天 · 每格为练习次数<div class="calendar">'+timeline+'</div><p>近七天自评通过率（从更新日起统计）</p>'+days.slice(-7).map(day=>day.slice(-5)+' '+rate(day)).join('　')+'<p>今日有效学习 '+Math.floor((history[today()]?.seconds||0)/60)+' 分钟 · 仅计活跃答题页</p>'+
+ grid(courses.map((c,i)=>B('<b>'+c.key+'</b>'+tally(c.rows)+'<small>剩余未练 '+c.rows.filter(r=>!practiced(r)).length+'</small>','openCourse('+i+')','card')).join('')))+
+ box(heading('易错章节')+(weak.map(([k,n])=>esc(k)+' · '+n+' 道待复习').join('<br>')||'暂时没有待复习错题。')+'<hr><h2>历史易错题</h2>'+top.map(r=>B(esc(r.q)+' · '+stat(r).errors+' 次',"begin([db['"+r.id+"']],0,'single:"+r.id+"')",'card')).join(''))
+}
+function diary(){
+ st.history??={}
+ return st.history[today()]??={n:0,ok:0,seconds:0}
+}
+let activity=Date.now()
+for(let event of ['pointerdown','keydown','scroll'])window.addEventListener(event,()=>activity=Date.now(),{passive:true})
+setInterval(()=>{
+ if(!document.hidden&&['quiz','sheet'].includes(route)&&Date.now()-activity<60000){
+  let d=diary();d.seconds+=10
+  if(d.seconds%60===0)save()
+ }
+},10000)
+
 'use strict'
 const $=s=>document.querySelector(s), page=$('#page'), esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
 const paths=['M1 14h14v2H1zM7 5h2v9H7zM3 2h4v2H3zM9 2h4v2H9zM1 4h14v2H1zM3 6h2v2H3zM11 6h2v2h-2z','M0 2h7v2h2V2h7v12H9v2H7v-2H0zM2 4v8h5V4zM9 4v8h5V4z','M2 1h12v14H2zM4 3v10h8V3zM5 5h6v2H5zM5 9h4v2H5z','M7 0h2v3h2v2h5v2h-2v2h-2v3h1v3h-2v-1H9v-1H7v1H5v1H3v-3h1V9H2V7H0V5h5V3h2z','M4 1h8v2h2v2h2v6h-3v2h-2v2H5v-2H3v-2H0V5h2V3h2zM7 4v7h2V4z','M6 0h4v3h3v3h3v4h-3v3h-3v3H6v-3H3v-3H0V6h3V3h3zM6 6v4h4V6z','M8 1h2v2h2v2h2v2h2v2h-2v2h-2v2h-2v2H8v-3h2v-2H0V6h10V4H8z']
@@ -16,7 +153,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',focus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({list:catalog,course:course,quiz:quiz,wrong:library,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:library,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -31,9 +168,9 @@ function home(){
 slotMap()
 let next=courses.find(c=>new Date(c.date+'T'+c.end)>new Date()),count=st.days[today()]||0,last=st.last,cur=last?db[last.ids[last.pos]]:null
 let map=[[12,6,32,29],[51,5,37,33],[6,39,39,26],[56,40,38,28],[24,65,41,25]].map(([x,y,w,h],i)=>{let c=courses[i],p=c.rows.filter(mastered).length/c.rows.length;let n=c.rows.filter(practiced).length;return B(ornament(p)+(n?'<span class="isle-count">'+n+'/'+c.rows.length+'</span>':''),'openCourse('+i+')','zone','aria-label="'+c.key+'" style="--ax:'+[69,72,88,70,65][i]+'%;--ay:'+[31,34,23,28,14][i]+'%;left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"')}).join('')
-return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+map+'</div><aside class="side"><div class="cat"></div><div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div><div class="tint"><b>'+icon(1)+ (cur?courses[cur.i].key:(next||courses[0]).key)+'</b><br>'+(cur?modes[last.m]+' · 已完成 '+last.pos+'/'+last.ids.length:'选择复习模式')+'</div>'+B((cur?'继续学习':'开始学习')+' '+icon(6),cur?'resume()':'openCourse('+Math.max(0,courses.indexOf(next))+')','primary')+'<div class="next">'+(next?'下场考试 · '+(next.date===today()?'今天':Math.ceil((exam(next)-Date.now())/86400000)+' 天后')+'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':'本轮考试已结束')+'</div></aside></div>'
+return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+map+'</div><aside class="side"><div class="cat"></div><div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div><div class="tint"><b>'+icon(1)+ (cur?courses[cur.i].key:(next||courses[0]).key)+'</b><br>'+(cur?modes[last.m]+' · 已完成 '+last.pos+'/'+last.ids.length:'选择复习模式')+'</div>'+B((cur?'继续学习':'开始学习')+' '+icon(6),cur?'resume()':'openCourse('+Math.max(0,courses.indexOf(next))+')','primary')+B('今日计划与统计',"go('stats')",'flat')+'<div class="next">'+(next?'下场考试 · '+(next.date===today()?'今天':Math.ceil((exam(next)-Date.now())/86400000)+' 天后')+'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':'本轮考试已结束')+'</div></aside></div>'
 }
-function catalog(){return box(heading('我的课程')+spread('已练 '+all.filter(practiced).length+' · 已掌握 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
+function catalog(){return box(spread(heading('我的课程'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 已掌握 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+tally(c.rows)+'<br>'+ongoing(i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
 function openCourse(i){subject=i;chapter='';priority=false;go('course')}
 const pool=()=>courses[subject].rows.filter(r=>(!chapter||r.chapter===chapter)&&(!priority||r.focus))
 function course(){let c=courses[subject],rs=pool()
@@ -43,16 +180,16 @@ function sheetStart(){if(!pool().length)return say('当前范围没有题目');o
 function sheet(){
 let rs=pool(),p=rs.slice(order,order+6);sheetState().order=order;save()
 return box(spread(heading('连篇填空'),B('返回选题',"go('course')"))+'<p>每页最多六题 · '+(order+1)+'–'+(order+p.length)+' / '+rs.length+' · 逐题核对后自评</p>'+p.map((r,j)=>{
-let s='',pos=0,k=0,entry=sheetState().items[r.id]||{}
-for(let [a,b] of ranges(r,3)){s+=esc(r.a.slice(pos,a))+'<input class="blank" aria-label="第'+(++k)+'空" placeholder="'+k+'" oninput="storeSheet(this,'+j+')" value="'+esc(entry.values?.[k-1])+'" data-key="'+esc(r.a.slice(a,b))+'">';pos=b}
-return '<section class="item">'+(entry.rated?'<small>已自评 · </small>':'')+'<b>'+esc(r.q)+'</b><div class="text">'+s+esc(r.a.slice(pos))+'</div>'+B('核对本题','sheetCheck(this)')+'<div hidden><div class="text">'+esc(r.a)+'</div><small>'+esc(r.source)+'</small>'+row(B('再练','sheetRate(this,'+j+',0)')+B('已会','sheetRate(this,'+j+',2)'))+'</div></section>'}).join('')+row((order?B('上一页',"order-=6;go('sheet')"):'')+(order+6<rs.length?B('下一页',"order+=6;go('sheet')",'primary'):B('完成阅读',"go('course')",'primary'))))}
+let s='',pos=0,k=0,entry=sheetState().items[r.id]||{},ch=choiceKey(r)
+for(let [a,b] of ranges(r,3,entry.values&&!entry.updated?(r.oldKeys||r.keys):ch?[ch]:r.keys)){s+=(ch&&(!entry.values||entry.updated)?'选项 ':esc(r.a.slice(pos,a)))+'<input class="blank" aria-label="第'+(++k)+'空" placeholder="'+k+'" oninput="storeSheet(this,'+j+')" value="'+esc(entry.values?.[k-1])+'" data-key="'+esc(r.a.slice(a,b))+'">';pos=b}
+return '<section class="item">'+(entry.rated?'<small>已自评 · </small>':'')+'<b>'+esc(r.q)+'</b><div class="text">'+s+(ch&&(!entry.values||entry.updated)?'':esc(r.a.slice(pos)))+'</div>'+B('核对本题','sheetCheck(this)')+'<div hidden><div class="text">'+esc(r.a)+'</div><small>'+esc(r.source)+'</small>'+row(B('再练','sheetRate(this,'+j+',0)')+B('已会','sheetRate(this,'+j+',2)'))+reportBox(r)+'</div></section>'}).join('')+row((order?B('上一页',"order-=6;go('sheet')"):'')+(order+6<rs.length?B('下一页',"order+=6;go('sheet')",'primary'):B('完成阅读',"go('course')",'primary'))))}
 function storeSheet(el,j){
  let id=pool()[order+j].id
- sheetState().items[id]={values:[...el.closest('section').querySelectorAll('input')].map(x=>x.value)}
+ sheetState().items[id]={updated:sheetState().items[id]?.values?sheetState().items[id].updated:true,values:[...el.closest('section').querySelectorAll('input')].map(x=>x.value)}
  save()
 }
-function sheetCheck(b){b.nextElementSibling.hidden=false;b.parentNode.querySelectorAll('input').forEach(el=>{el.classList.remove('miss','good');el.classList.add(norm(el.value)===norm(el.dataset.key)?'good':'miss')})}
-function sheetRate(b,j,g){if(strict&&g&&b.closest('section').querySelector('.miss'))return say('请核对各空后重新检查');let r=pool()[order+j];session={m:0,ids:[r.id],pos:0,ok:0};level=stat(r).lv||1;checked=true;hint=false;answer=[...b.closest('section').querySelectorAll('input')].map(i=>i.value);sheetState().items[r.id]={values:answer,rated:true};grade(g,true);b.parentNode.textContent=g?'已记录掌握进度':'已加入错题本'}
+function sheetCheck(b){b.nextElementSibling.hidden=false;b.parentNode.querySelectorAll('input').forEach(el=>{el.classList.remove('miss','good');el.classList.add(match(el.dataset.key,el.value,strict)?'good':'miss')})}
+function sheetRate(b,j,g){sheetCheck(b.closest('section').querySelector('button'));if(strict&&g&&b.closest('section').querySelector('.miss'))return say('请核对各空后重新检查');let r=pool()[order+j];session={m:0,ids:[r.id],pos:0,ok:0};level=stat(r).lv||1;checked=true;hint=false;answer=[...b.closest('section').querySelectorAll('input')].map(i=>i.value);sheetState().items[r.id]={updated:sheetState().items[r.id]?.updated,values:answer,rated:true};rememberTerms(r,get(r),[...b.closest('section').querySelectorAll('input')].map(i=>i.dataset.key),answer,strict);grade(g,true);b.parentNode.textContent=g?'已记录掌握进度':'已加入错题本'}
 function read(){return box(spread(heading(courses[subject].key),B('返回选题',"go('course')"))+pool().map(r=>'<details class="item"><summary>'+esc(r.q)+'</summary><div class="text">'+esc(r.a)+'</div>'+esc(r.source)+B('练这题',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+'</details>').join(''))}
 const subset=(rs,m)=>rs.filter(r=>m===2?r.big:m===5?stat(r).wrong:true)
 function mix(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -98,7 +235,7 @@ function begin(rs,m,kind='course'){
  let rows=m===5?rs.slice().sort((a,b)=>(stat(a).due||0)-(stat(b).due||0)):subset(rs,m)
  if(!rows.length)return say('当前范围没有待练题')
  if(shuffle&&m!==5)mix(rows)
- let label=kind==='course'?(chapter||'全部章节')+(priority?' · 重点':''):kind.startsWith('single')?'单题':kind.startsWith('fav')?'收藏':kind.startsWith('wrong')?'错题本':'到期复习'
+ let label=kind==='course'?(chapter||'全部章节')+(priority?' · 重点':''):kind.startsWith('plan')?'今日计划':kind.startsWith('single')?'单题':kind.startsWith('fav')?'收藏':kind.startsWith('wrong')?'错题本':'到期复习'
  session={slot,m,c:subject,chapter,priority,shuffle,label,ids:rows.map(r=>r.id),pos:0,strict,ok:0,first:rows.length}
  next()
 }
@@ -111,7 +248,7 @@ function resume(v){
 }
 function persist(){
  if(st.last&&route==='quiz'){
-  st.last.draft={answer:[...answer],level,hint,round,checked,options:options.map(o=>o.id)}
+  st.last.draft={lockedKeys,legacyDraft,answer:[...answer],level,hint,round,checked,options:options.map(o=>o.id)}
   slotMap()[st.last.slot]=st.last;save()
  }
 }
@@ -121,7 +258,7 @@ function next(draft){
  if(session.pos>=session.ids.length){
   delete slots[session.slot];st.last=Object.values(slots).sort((a,b)=>b.t-a.t)[0]||null;save();go('done');return
  }
- let r=current();subject=r.i;answer=draft?.answer||[];checked=!!draft?.checked;hint=!!draft?.hint;level=draft?.level||stat(r).lv||1;round=draft?.round||0;options=(draft?.options||[]).map(k=>db[k]).filter(Boolean)
+ let r=current();subject=r.i;lockedKeys=draft?.lockedKeys||null;legacyDraft=!!draft&&(draft.legacyDraft??!draft.lockedKeys);answer=draft?.answer||[];checked=!!draft?.checked;hint=!!draft?.hint;level=draft?.level||stat(r).lv||1;round=draft?.round||0;options=(draft?.options||[]).map(k=>db[k]).filter(Boolean)
  session.t=Date.now();st.last=slots[session.slot]=structuredClone(session)
  if(draft)st.last.draft=draft
  save();go('quiz')
@@ -129,45 +266,61 @@ function next(draft){
 function current(){return db[session.ids[session.pos]]}
 
 let blanks=[]
-const norm=t=>String(t||'').replace(/[\s，。！；、：,.!?“”‘’（）()]/g,'').toLowerCase()
-function ranges(r,n){
+const norm=clean
+function ranges(r,n,keys=r.keys){
 let spans=[]
-for(let k of r.keys){let p=r.a.indexOf(k);if(p<0||!k.trim()||spans.some(([l,u])=>p<u&&p+k.length>l))continue
+for(let k of keys){let p=r.a.indexOf(k);if(p<0||!k.trim()||spans.some(([l,u])=>p<u&&p+k.length>l))continue
 spans.push([p,p+k.length]);if(spans.length>=n)break}
 return spans.sort((a,b)=>a[0]-b[0])}
-function parts(r,n){let spans=ranges(r,n);let start=0,s=''
+function parts(r,n){
+ let choice=choiceKey(r)
+ if(choice&&!legacyDraft){
+  blanks=[choice];lockedKeys=[choice]
+  if(session.m===4)return B(checked||answer[0]?esc(choice):'点开答案','reveal(this,0)','blank')
+  return '选项 '+('<input class="blank '+(checked?match(choice,answer[0],session.strict)?'good':'miss':'')+'" aria-label="选择答案" placeholder="填写字母" oninput="answer[0]=this.value" value="'+esc(answer[0])+'" '+(checked?'readonly':'')+'>')
+ }
+ if(!lockedKeys)lockedKeys=legacyDraft?(r.oldKeys||r.keys):candidates(r,n)
+ let spans=ranges(r,n,lockedKeys);if(!spans.length)spans=ranges(r,n);let start=0,s=''
 for(let [l,u] of spans){let k=r.a.slice(l,u),j=blanks.push(k)-1;s+=esc(r.a.slice(start,l))
-s+=session.m===4?B(checked||answer[j]?esc(k):'点开 '+(j+1),'reveal(this,'+j+')','blank'):('<input aria-label="第'+(j+1)+'空" class="blank '+(checked?(norm(k)===norm(answer[j])?'good':'miss'):'')+'" style="width:'+Math.min(22,Math.max(5,k.length+2))+'em" placeholder="'+(j+1)+'" oninput="answer['+j+']=this.value" value="'+esc(answer[j])+'" '+(checked?'readonly':'')+'>')
+s+=session.m===4?B(checked||answer[j]?esc(k):'点开 '+(j+1),'reveal(this,'+j+')','blank'):('<input aria-label="第'+(j+1)+'空" class="blank '+(checked?(match(k,answer[j],session.strict)?'good':'miss'):'')+'" style="width:'+Math.min(22,Math.max(5,k.length+2))+'em" placeholder="'+(j+1)+'" oninput="answer['+j+']=this.value" value="'+esc(answer[j])+'" '+(checked?'readonly':'')+'>')
 start=u}return s+esc(r.a.slice(start))}
 function reveal(el,j){answer[j]=blanks[j];persist();el.textContent=blanks[j];el.classList.add('good')}
 function check(){checked=true;persist();go('quiz');requestAnimationFrame(()=>$('#result')?.scrollIntoView({block:'nearest'}))}
 function quiz(){
 let r=current(),m=session.m,s=stat(r),n=session.pos+1;blanks=[]
-let intro=m===1&&level===1,long=m===2||m===1&&level===5
+let intro=m===1&&level===1&&!choiceKey(r),long=m===2||m===1&&level===5&&!choiceKey(r)
 let t=spread(buddy()+B('返回课程',"go('course')",'flat')+'<b>'+modes[m]+'　'+n+' / '+session.ids.length+'</b>',row(B(focus?'退出专注':'专注',"focus=!focus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(session.strict?' · 逐字':' · 自评')+' · Lv.'+level+'</p>'
 let question=esc(r.q)
 let body=''
 if(m===3){
-if(!options.length){let a=courses[r.i].rows.filter(x=>x.q!==r.q&&x.a!==r.a);options=mix([r,...mix(a).sort((x,y)=>(y.chapter===r.chapter)-(x.chapter===r.chapter)).slice(0,2)])}
+if(!options.length){
+ const unique=new Set([r.a.slice(0,155)]),near=x=>Number(x.chapter===r.chapter)*2+Number(x.big===r.big)+Number(!!choiceKey(x)===!!choiceKey(r))
+ let a=mix(courses[r.i].rows.filter(x=>x.q!==r.q)).sort((x,y)=>near(y)-near(x))
+ options=[r]
+ for(let v of a){let part=v.a.slice(0,155);if(unique.has(part))continue;unique.add(part);options.push(v);if(options.length===3)break}
+ mix(options)
+}
 body='<p>哪一项与本题对应？请留意限定条件。</p>'+options.map((v,j)=>B('选项 '+(j+1)+'　'+esc(v.a.slice(0,155))+(v.a.length>155?'…':'')+(checked?'<br>对应问题 · '+esc(v.q):''),'answer[0]='+j+';check()','card '+(checked?v===r?'good':answer[0]===j?'miss':'':''),'style="width:100%;margin:6px 0" '+(checked?'disabled':''))).join('')
 }else if(intro){body=esc(r.a)}
 else if(long){body=(m===2?'<b>第一步 · 尝试列出答题骨架</b><textarea oninput="answer[0]=this.value" placeholder="先写各点标题，或口述后展开提示">'+esc(answer[0])+'</textarea>'+B('展开骨架提示','hint=true;round=1;persist();go("quiz")'.replaceAll('"',"'"))+(round?'<div class="tint">'+r.keys.map(esc).join('　/　')+'</div>':'')+'<b>第二步 · 补充各点内容</b>':'')+'<textarea oninput="answer[1]=this.value" placeholder="独立作答，也可以口述">'+esc(answer[1])+'</textarea>'}
 else {body=parts(r,m===1?[0,0,1,3,12][level]:m===4?12:4)}
 t+='<h2>'+question+'</h2><div class="text">'+body+'</div>'
-if(m===1&&!checked)t+=row([1,2,3,4,5].map(l=>B(['初读','术语','条件','骨架','独立'][l-1],"level="+l+";answer=[];persist();go('quiz')",level===l?'sel':'')).join(''))+'<p></p>'
-if(intro)t+=B('读完了，遮住关键词',"level=2;persist();go('quiz')",'primary')
-else if(!checked&&m!==3)t+=row(B(m===4?'展开原文':'核对答案','check()','primary')+B('给我提示',"hint=true;persist();go('quiz')"))+(hint?'<p>首字提示　'+(blanks.length?blanks:r.keys).map(k=>esc(k[0])+'…').join('　')+'</p>':'')
+if(m===1&&!checked&&!choiceKey(r))t+=row([1,2,3,4,5].map(l=>B(['初读','术语','条件','骨架','独立'][l-1],"level="+l+";lockedKeys=null;legacyDraft=false;answer=[];persist();go('quiz')",level===l?'sel':'')).join(''))+'<p></p>'
+if(intro)t+=B('读完了，遮住关键词',"level=2;legacyDraft=false;lockedKeys=null;persist();go('quiz')",'primary')
+else if(!checked&&m!==3)t+=row(B(m===4?'展开原文':'核对答案','check()','primary')+(choiceKey(r)?'':B('给我提示',"hint=true;persist();go('quiz')")))+(hint?'<p>首字提示　'+(blanks.length?blanks:r.keys).map(k=>esc(k[0])+'…').join('　')+'</p>':'')
 if(checked){
-let result=m===3?(options[answer[0]]===r?'选中了对应原文':'看看两项分别回答了什么问题'):long?(session.strict?(norm(answer[1])===norm(r.a)?'全文一致':'请对照原句'):'按下方要点检查遗漏'):m===4?'回想刚才有几处需要提示':blanks.map((k,i)=>(i+1)+'. '+esc(k)+(norm(k)===norm(answer[i])?' ✓':session.strict?' · 原句不同':' · 请自评')).join('　')
+let result=m===3?(options[answer[0]]===r?'选中了对应原文':'看看两项分别回答了什么问题'):long?(session.strict?(norm(answer[1])===norm(r.a)?'全文一致':'请对照原句'):reviewEssay(r)):m===4?'回想刚才有几处需要提示':blanks.map((k,i)=>(i+1)+'. '+diffWord(k,answer[i],session.strict)).join('　')
 const checklist=m===1?'':r.keys.map(k=>'<label><input type=checkbox>'+esc(k)+'</label>').join('')
 t+='<div id="result" class="tint">'+result+'</div><details open><summary>'+(m===1?'查看原文':'原文与自评要点')+'</summary><div class="text">'+esc(r.a)+'</div>'+checklist+'</details><p class="sub">'+esc(r.source)+'</p>'+row((m===3&&options[answer[0]]!==r?['记入错题，下一题']:session.strict&&m!==4&&m!==3&&(long?norm(answer[1])!==norm(r.a):blanks.some((k,i)=>norm(k)!==norm(answer[i])))?['逐字有差异，加入错题']:['没记住','有点模糊','记住了','秒答']).map((v,j)=>B(v,'grade('+j+')',j===2?'primary':'')).join(''))}
-return box(t+'<details class="extra"><summary>笔记与出处</summary>'+esc(r.source)+'<textarea oninput="get(current()).note=this.value;save()">'+esc(s.note)+'</textarea></details>')}
+return box(t+reportBox(r)+'<details class="extra"><summary>笔记与出处</summary>'+esc(r.source)+'<textarea oninput="get(current()).note=this.value;save()">'+esc(s.note)+'</textarea></details>')}
 function toggleFav(el){let x=get(current());x.fav=!x.fav;el.innerHTML=icon(3)+(x.fav?'已收藏':'收藏');save()}
 function grade(g,sheetMode=false){
 if(!checked)return;checked=false
 let r=current(),x=get(r),pass=g>=2
 if(session.m===3&&options[answer[0]]!==r){pass=false;g=0}
 if(!sheetMode&&session.strict&&session.m!==4&&session.m!==3&&pass&&(blanks.length?blanks.some((k,i)=>norm(k)!==norm(answer[i])):norm(answer[1])!==norm(r.a))){pass=false;g=1;say('逐字核对有差异，已标记待练')}
+let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++
+if(!sheetMode&&[0,1,5].includes(session.m)&&blanks.length)rememberTerms(r,x,blanks,answer,session.strict)
 let now=Date.now(),first=!x.count,earned=0
 if(!pass){x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:answer.join(' / ')||'口头回忆';if(g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
 else{session.ok++;if(x.wrong)earned+=5;x.wrong=false}
