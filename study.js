@@ -1,6 +1,22 @@
 // Preserve the private bank and any blanks locked by an older session.
+// New blanks must not start or end inside another number.
+function wholeAt(text,i,word){
+ const before=text.slice(Math.max(0,i-4),i),after=text.slice(i+word.length,i+word.length+4)
+ if(/^\d/.test(word)&&/(?:\d|\d[.，,])$/.test(before))return false
+ if(/\d$/.test(word)&&/^(?:\d|\.\d|[,，]\d{3})/.test(after))return false
+ if(/^[零〇一二三四五六七八九十百千万两]/.test(word)&&/[零〇一二三四五六七八九十百千万两]$/.test(before))return false
+ return true
+}
+function termStart(text,word){
+ if(!word)return -1
+ for(let i=text.indexOf(word);i>=0;i=text.indexOf(word,i+1)){
+  if(wholeAt(text,i,word))return i
+ }
+ return -1
+}
+let preciseBlanks=true
 function selectedKeys(r,ranked,n){
- const options=[...new Set(ranked)].filter(k=>k.trim()&&r.a.includes(k))
+ const options=[...new Set(ranked)].filter(k=>k.trim()&&termStart(r.a,k)>=0)
  const hidden=options.filter(k=>!clean(r.q).includes(clean(k)))
  const eligible=hidden.length?hidden:options
  const compact=eligible.filter(k=>k.length<=20||/^[a-z][a-z -]+$/i.test(k))
@@ -8,8 +24,8 @@ function selectedKeys(r,ranked,n){
  const picked=[]
  let cost=0
  for(const k of ordered){
-  const p=r.a.indexOf(k)
-  if(picked.some(t=>p<r.a.indexOf(t)+t.length&&p+k.length>r.a.indexOf(t)))continue
+  const p=termStart(r.a,k)
+  if(picked.some(t=>p<termStart(r.a,t)+t.length&&p+k.length>termStart(r.a,t)))continue
   const extra=(r.a.split(k).length-1)*k.length
   if(picked.length&&cost+extra>r.a.length*.63)continue
   picked.push(k);cost+=extra
@@ -17,13 +33,13 @@ function selectedKeys(r,ranked,n){
  }
  return picked
 }
-function maskedText(t,words){
+function maskedText(t,words,mark){
  // Use the original blank number for subsequent occurrences.
  const seq=words.map((k,i)=>[k,i+1]).filter(([k])=>k).sort((a,b)=>b[0].length-a[0].length)
  let out='',pos=0
  while(pos<t.length){
-  const same=seq.find(([k])=>t.startsWith(k,pos))
-  if(same){out+='〔同第'+same[1]+'空〕';pos+=same[0].length}
+  const same=seq.find(([k])=>t.startsWith(k,pos)&&wholeAt(t,pos,k))
+  if(same){out+=mark||'〔同第'+same[1]+'空〕';pos+=same[0].length}
   else out+=t[pos++]
  }
  return esc(out)
@@ -40,7 +56,7 @@ function topicTerms(r,n){
  const words=[]
  for(const m of r.a.matchAll(topicRules[n])){
   const k=m[0],left=r.a.slice(0,m.index),right=r.a.slice(m.index+k.length)
-  if(!k||words.includes(k)||r.a.indexOf(k)!==m.index||clean(r.q).includes(clean(k)))continue
+  if(!k||words.includes(k)||termStart(r.a,k)!==m.index||clean(r.q).includes(clean(k)))continue
   if(n!==3&&(/第\s*$/.test(left)||/[\d.年月\/]\s*$/.test(left)||/^\d{4}\s*年/.test(k)))continue
   if(n===2&&(/^(一人|个人|一次|一件|一名|一户)$/.test(k)||/^[民身格生为员事工]/.test(right)))continue
   if(n===1&&(/成$/.test(k)&&/^立/.test(right)))continue
@@ -304,6 +320,7 @@ function essayTerms(r){
  const a=normText(answer[0]),b=normText(answer[1]),source=normText(r.a)
  const buckets=[[],[],[]]
  for(const k of new Set(r.keys)){
+  if(termStart(r.a,k)<0)continue
   const term=normText(k),allowed=termContexts(source,term)
   const present=text=>text===term||[...termContexts(text,term)].some(prefix=>allowed.has(prefix))
   if(term)buckets[present(b)?0:present(a)?1:2].push(k)
@@ -323,10 +340,10 @@ function repair(){
  const items=r.keys.map((k,i)=>({k,i})).filter(({k})=>targets.delete(k)).sort((a,b)=>r.a.indexOf(a.k)-r.a.indexOf(b.k))
  const lines=outlineSections(r)
  const cards=items.map(({k,i},j)=>{
-  let context=lines.find(s=>s.includes(k))||r.a
-  const anchor=context.indexOf(k),left=Math.max(0,anchor-28),right=anchor+k.length+28
-  const mask=s=>[...missing,...outline].sort((a,b)=>b.length-a.length).reduce((v,t)=>v.replaceAll(t,'＿＿'),s)
-  return '<div class="item"><b>'+(j+1)+' · '+(outline.includes(k)?'提纲扩写':'补全关键词')+'</b><p>'+(left?'…':'')+esc(mask(context.slice(left,anchor)))+'【　】'+esc(mask(context.slice(anchor+k.length,right)))+(right<context.length?'…':'')+'</p><input aria-label="补练第'+(j+1)+'空" autocomplete="off" value="'+esc(answer[2+i])+'" oninput="answer['+(2+i)+']=this.value;persist();this.parentNode.lastElementChild.textContent=\'\'">'+B('核对','verifyRepair(this,'+i+')')+'<div role="status"></div></div>'
+  let context=lines.find(s=>termStart(s,k)>=0)||r.a
+  const anchor=termStart(context,k),left=Math.max(0,anchor-28),right=anchor+k.length+28
+  const mask=s=>maskedText(s,[...missing,...outline],'＿＿')
+  return '<div class="item"><b>'+(j+1)+' · '+(outline.includes(k)?'提纲扩写':'补全关键词')+'</b><p>'+(left?'…':'')+mask(context.slice(left,anchor))+'【　】'+mask(context.slice(anchor+k.length,right))+(right<context.length?'…':'')+'</p><input aria-label="补练第'+(j+1)+'空" autocomplete="off" value="'+esc(answer[2+i])+'" oninput="answer['+(2+i)+']=this.value;persist();this.parentNode.lastElementChild.textContent=\'\'">'+B('核对','verifyRepair(this,'+i+')')+'<div role="status"></div></div>'
  }).join('')
  return box(spread(heading('大题补练'),B('返回自评',"go('quiz')"))+'<b>'+esc(r.q)+'</b><p>按原文顺序补写。这里不重复计分，返回后按首次作答自评。</p><div class="repair">'+cards+'</div>'+B('返回原题自评',"go('quiz')",'primary'))
 }
@@ -712,8 +729,8 @@ function paperPage(){
  if(p.done)return paperResults(p)
  const c=p.cards[p.pos],r=db[c.id],k=paperKey(c)
  const input='<input id="paperAnswer" class="blank" aria-label="第'+(p.pos+1)+'题答案" autocomplete="off" maxlength="500" placeholder="填写答案" value="'+esc(c.value)+'" oninput="paperEdit(this)">'
- const chunks=r.a.split(k)
- const body=choiceKey(r)?'填写选项 '+input:esc(chunks.shift())+input+esc(chunks.join('【同一空】'))
+ const start=termStart(r.a,k),offset=start<0?r.a.indexOf(k):start
+ const body=choiceKey(r)?'填写选项 '+input:esc(r.a.slice(0,offset))+input+maskedText(r.a.slice(offset+k.length),[k])
  return box(spread(heading('小测 · '+(p.pos+1)+' / '+p.cards.length),B('暂离',"go('paperMenu')"))+
  '<small>'+esc(courses[subject].key)+' · '+esc(p.label)+'</small><h2>'+esc(r.q)+'</h2><div class="text">'+body+'</div>'+
  row(B('上一题','paperMove('+(p.pos-1)+')','',p.pos?'':'disabled')+B(c.flag?'取消标记':'标记',"let p=paperNow(),c=p.cards[p.pos];c.flag=!c.flag;p.t=activityStamp();save();go('paper')",c.flag?'sel':'')+
@@ -749,7 +766,7 @@ let rs=pool(),p=rs.slice(order,order+6);sheetState().order=order;sheetState().t=
 return box(spread(heading('连篇填空'),B('返回选题',"go('course')"))+'<p>每页最多六题 · '+(order+1)+'–'+(order+p.length)+' / '+rs.length+' · 逐题核对后自评</p>'+p.map((r,j)=>{
 let s='',pos=0,k=0,entry=sheetState().items[r.id]||{},ch=choiceKey(r)
 const sheetKeys=entry.keys||(entry.values?(!entry.updated?(r.oldKeys||r.keys):ch?[ch]:r.keys):ch?[ch]:selectedKeys(r,r.keys,3))
-const spots=ranges(r,3,sheetKeys),words=spots.map(([a,b])=>r.a.slice(a,b))
+const spots=ranges(r,3,sheetKeys,entry.precise??!entry.values),words=spots.map(([a,b])=>r.a.slice(a,b))
 for(let [a,b] of spots){s+=(ch&&(!entry.values||entry.updated)?'选项 ':maskedText(r.a.slice(pos,a),words))+'<input class="blank" aria-label="第'+(++k)+'空" placeholder="'+k+'" '+(entry.rated?'readonly':'')+' oninput="storeSheet(this,'+j+')"  value="'+esc(entry.values?.[k-1])+'" data-key="'+esc(r.a.slice(a,b))+'">';pos=b}
 return '<section class="item">'+(entry.rated?'<small>已自评 · </small>':'')+'<b>'+esc(r.q)+'</b><div class="text">'+s+(ch&&(!entry.values||entry.updated)?'':maskedText(r.a.slice(pos),words))+'</div>'+B('核对本题','sheetCheck(this)')+'<div hidden><div class="text">'+esc(r.a)+'</div><small>'+esc(r.source)+'</small>'+(entry.rated?row(B('重新作答','resetSheetItem('+j+')')):row(B('再练','sheetRate(this,'+j+',0)')+B('已会','sheetRate(this,'+j+',2)')))+reportBox(r)+'</div></section>'}).join('')+row((order?B('上一页',"order-=6;go('sheet')"):'')+(order+6<rs.length?B('下一页',"order+=6;go('sheet')",'primary'):B('完成阅读',"go('course')",'primary'))))}
 function resetSheetItem(j){
@@ -759,11 +776,11 @@ function resetSheetItem(j){
 }
 function storeSheet(el,j){
  let id=pool()[order+j].id
- sheetState().t=activityStamp();sheetState().items[id]={keys:[...el.closest('section').querySelectorAll('input')].map(x=>x.dataset.key),updated:sheetState().items[id]?.values?sheetState().items[id].updated:true,values:[...el.closest('section').querySelectorAll('input')].map(x=>x.value)}
+ sheetState().t=activityStamp();sheetState().items[id]={precise:sheetState().items[id]?.precise??!sheetState().items[id]?.values,keys:[...el.closest('section').querySelectorAll('input')].map(x=>x.dataset.key),updated:sheetState().items[id]?.values?sheetState().items[id].updated:true,values:[...el.closest('section').querySelectorAll('input')].map(x=>x.value)}
  save()
 }
 function sheetCheck(b){closeDock();b.nextElementSibling.hidden=false;b.parentNode.querySelectorAll('input').forEach(el=>{el.classList.remove('miss','good');el.classList.add(match(el.dataset.key,el.value,strict)?'good':'miss')})}
-function sheetRate(b,j,g){if(sheetState().items[pool()[order+j].id]?.rated)return;sheetCheck(b.closest('section').querySelector('button'));if(strict&&g&&b.closest('section').querySelector('.miss'))return say('请核对各空后重新检查');let r=pool()[order+j];session={m:0,ids:[r.id],pos:0,ok:0};level=stat(r).lv||1;checked=true;hint=false;answer=[...b.closest('section').querySelectorAll('input')].map(i=>i.value);sheetState().t=activityStamp();sheetState().items[r.id]={keys:[...b.closest('section').querySelectorAll('input')].map(x=>x.dataset.key),updated:sheetState().items[r.id]?.updated,values:answer,rated:true};rememberTerms(r,get(r),[...b.closest('section').querySelectorAll('input')].map(i=>i.dataset.key),answer,strict);grade(g,true);b.closest('section').querySelectorAll('input').forEach(el=>el.readOnly=true);let actions=b.parentNode;actions.textContent=g?'已记录掌握进度':'已加入错题本';actions.insertAdjacentHTML('beforeend',B('重新作答','resetSheetItem('+j+')'))}
+function sheetRate(b,j,g){if(sheetState().items[pool()[order+j].id]?.rated)return;sheetCheck(b.closest('section').querySelector('button'));if(strict&&g&&b.closest('section').querySelector('.miss'))return say('请核对各空后重新检查');let r=pool()[order+j];session={m:0,ids:[r.id],pos:0,ok:0};level=stat(r).lv||1;checked=true;hint=false;answer=[...b.closest('section').querySelectorAll('input')].map(i=>i.value);sheetState().t=activityStamp();sheetState().items[r.id]={precise:sheetState().items[r.id]?.precise??!sheetState().items[r.id]?.values,keys:[...b.closest('section').querySelectorAll('input')].map(x=>x.dataset.key),updated:sheetState().items[r.id]?.updated,values:answer,rated:true};rememberTerms(r,get(r),[...b.closest('section').querySelectorAll('input')].map(i=>i.dataset.key),answer,strict);grade(g,true);b.closest('section').querySelectorAll('input').forEach(el=>el.readOnly=true);let actions=b.parentNode;actions.textContent=g?'已记录掌握进度':'已加入错题本';actions.insertAdjacentHTML('beforeend',B('重新作答','resetSheetItem('+j+')'))}
 function read(){return box(spread(heading(courses[subject].key),B('返回选题',"go('course')"))+pool().map(r=>'<details class="item"><summary>'+esc(r.q)+'</summary><div class="text">'+esc(r.a)+'</div>'+esc(r.source)+B('练这题',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+'</details>').join(''))}
 const subset=(rs,m)=>rs.filter(r=>m===2?r.big:m===5?stat(r).wrong:true)
 function mix(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -822,7 +839,7 @@ function resume(v){
 }
 function persist(){
  if(st.last&&(route==='quiz'||route==='repair')){
-  st.last.t=activityStamp();st.last.draft={lockedKeys,legacyDraft,answer:[...answer],level,hint,round,checked,options:options.map(o=>o.id)}
+  st.last.t=activityStamp();st.last.draft={lockedKeys,preciseBlanks,legacyDraft,answer:[...answer],level,hint,round,checked,options:options.map(o=>o.id)}
   slotMap()[st.last.slot]=st.last;save()
  }
 }
@@ -832,7 +849,7 @@ function next(draft){
  if(session.pos>=session.ids.length){
   delete slots[session.slot];st.last=Object.values(slots).sort((a,b)=>b.t-a.t)[0]||null;save();go('done');return
  }
- let r=current();subject=r.i;lockedKeys=draft?.lockedKeys||null;legacyDraft=!!draft&&(draft.legacyDraft??!draft.lockedKeys);answer=draft?.answer||[];checked=!!draft?.checked;hint=!!draft?.hint;level=session.stage||draft?.level||stat(r).lv||1;round=draft?.round||0;options=(draft?.options||[]).map(k=>db[k]).filter(Boolean)
+ let r=current();subject=r.i;preciseBlanks=draft?.preciseBlanks??!draft?.lockedKeys;lockedKeys=draft?.lockedKeys||null;legacyDraft=!!draft&&(draft.legacyDraft??!draft.lockedKeys);answer=draft?.answer||[];checked=!!draft?.checked;hint=!!draft?.hint;level=session.stage||draft?.level||stat(r).lv||1;round=draft?.round||0;options=(draft?.options||[]).map(k=>db[k]).filter(Boolean)
  session.t=activityStamp();st.last=slots[session.slot]=structuredClone(session)
  if(draft)st.last.draft=draft
  save();go('quiz')
@@ -841,9 +858,9 @@ function current(){return db[session.ids[session.pos]]}
 
 let blanks=[]
 const norm=clean
-function ranges(r,n,keys=r.keys){
+function ranges(r,n,keys=r.keys,precise=false){
 let spans=[]
-for(let k of keys){let p=r.a.indexOf(k);if(p<0||!k.trim()||spans.some(([l,u])=>p<u&&p+k.length>l))continue
+for(let k of keys){let p=precise?termStart(r.a,k):r.a.indexOf(k);if(p<0||!k.trim()||spans.some(([l,u])=>p<u&&p+k.length>l))continue
 spans.push([p,p+k.length]);if(spans.length>=n)break}
 return spans.sort((a,b)=>a[0]-b[0])}
 function parts(r,n){
@@ -854,7 +871,7 @@ function parts(r,n){
   return '选项 '+('<input class="blank '+(checked?match(choice,answer[0],session.strict)?'good':'miss':'')+'" aria-label="选择答案" placeholder="填写字母" oninput="answer[0]=this.value" value="'+esc(answer[0])+'" '+(checked?'readonly':'')+'>')
  }
  if(!lockedKeys)lockedKeys=legacyDraft?(r.oldKeys||r.keys):session.topic!=null?topicTerms(r,session.topic):selectedKeys(r,candidates(r,n),n)
- let spans=ranges(r,n,lockedKeys);if(!spans.length)spans=ranges(r,n);const hiddenWords=spans.map(([a,b])=>r.a.slice(a,b));let start=0,s=''
+ let spans=ranges(r,n,lockedKeys,preciseBlanks&&!legacyDraft);if(!spans.length)spans=ranges(r,n);const hiddenWords=spans.map(([a,b])=>r.a.slice(a,b));let start=0,s=''
 for(let [l,u] of spans){let k=r.a.slice(l,u),j=blanks.push(k)-1;s+=maskedText(r.a.slice(start,l),hiddenWords)
 s+=session.m===4?B(checked||answer[j]?esc(k):'点开 '+(j+1),'reveal(this,'+j+')','blank'):('<input aria-label="第'+(j+1)+'空" class="blank '+(checked?(match(k,answer[j],session.strict)?'good':'miss'):'')+'" style="width:'+Math.min(22,Math.max(5,k.length+2))+'em" placeholder="'+(j+1)+'" oninput="answer['+j+']=this.value" value="'+esc(answer[j])+'" '+(checked?'readonly':'')+'>')
 start=u}return s+maskedText(r.a.slice(start),hiddenWords)}
@@ -1033,7 +1050,7 @@ function practiceWords(r){
 }
 function weakWords(r){
  const p=stat(r).practice||{}
- return practiceWords(r).filter(k=>p['#'+k]>0).sort((a,b)=>p['#'+b]-p['#'+a])
+ return practiceWords(r).filter(k=>p['#'+k]>0&&termStart(r.a,k)>=0).sort((a,b)=>p['#'+b]-p['#'+a])
 }
 function openFinder(i='',tab=0){
  Object.assign(finder,{course:String(i),tab,q:'',page:0});go('finder')
@@ -1065,8 +1082,8 @@ function findList(){
 function fillNote(card,id){
  const r=db[id],terms=weakWords(r),arg="'"+id+"'"
  const drills=terms.map((k,j)=>{
-  const p=r.a.indexOf(k)
-  const mask=t=>esc(t.replaceAll(k,'＿＿'))
+  const p=termStart(r.a,k)
+  const mask=t=>maskedText(t,[k],'＿＿')
   const context=p<0?'':(p>30?'…':'')+mask(r.a.slice(Math.max(0,p-30),p))+'【　】'+mask(r.a.slice(p+k.length,p+k.length+30))+(r.a.length>p+k.length+30?'…':'')
   return '<div class="tryWord"><p>'+context+'</p><input autocomplete="off" aria-label="易错词第'+(j+1)+'空" placeholder="回忆原词" oninput="this.parentNode.lastElementChild.textContent=\'\'">'+B('核对','testWord(this,'+arg+','+practiceWords(r).indexOf(k)+')')+'<div role="status"></div></div>'
  }).join('')
