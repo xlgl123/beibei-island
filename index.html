@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>背背岛 · BEBE ISLE</title>
+<style>
+*{box-sizing:border-box}body{--ink:#502921;--bg:#fff7e6;--paper:#fffdf6;--accent:#ffadc1;--lite:#ffe3e6;--gold:#ffdc71;--sea:#77cbef;margin:0;background-color:var(--bg);background-image:linear-gradient(#aa714212 1px,transparent 1px),linear-gradient(90deg,#aa714212 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.65 "Microsoft YaHei",sans-serif}
+body.night{--ink:#24204b;--bg:#1b2050;--paper:#fff8eb;--accent:#b8a6ff;--lite:#e6dcff;--gold:#ffd752;--sea:#163997;--pic:url(C2.png)}
+button,input,textarea,select{font:inherit;color:inherit;max-width:100%}button,select{cursor:pointer;font-weight:bold}button,input,select,textarea{padding:7px 13px;background:var(--paper);border:2px solid var(--ink);border-radius:7px}button{box-shadow:0 3px var(--ink);transition:transform .12s}button:hover{transform:translateY(-2px);background-color:var(--lite)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible,input:focus,textarea:focus{outline:3px solid #4195dc;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
+svg{width:1.28em;height:1.28em;vertical-align:-.25em;margin-right:.3em;fill:currentColor;shape-rendering:crispEdges}
+header,.row,.spread{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}
+header{background:var(--paper);padding:10px 3%;border-bottom:4px solid var(--ink);gap:1.4vw;justify-content:center;font-size:clamp(16px,1.4vw,23px)}
+header button,.flat{background:transparent;box-shadow:none;border:2px solid transparent;padding:5px 10px}.sel,header button:hover{background:var(--accent);border-color:var(--ink);box-shadow:0 2px var(--ink)}
+.brand{font-size:1.35em;line-height:1.12;letter-spacing:3px;font-weight:1000}.brand small{font-size:.42em;letter-spacing:2px;display:block}.currency{margin-left:3%;background:var(--lite);border-color:var(--ink);border-radius:24px}
+main{max-width:1160px;margin:24px auto;padding:0 16px 40px}.box,.side{background:var(--paper);padding:clamp(15px,2vw,32px);border:3px solid var(--ink);border-radius:14px;box-shadow:0 5px var(--ink);margin-bottom:20px}
+.home{display:grid;grid-template-columns:66% 34%;max-width:min(100%,max(1050px,144vh));margin:auto;align-items:stretch;border-bottom:4px solid var(--ink);background:var(--sea)}
+.map{position:relative;background:none left bottom/151.5% 110.35%;aspect-ratio:1014/928;align-self:center;width:100%}
+.zone,.zone:hover{position:absolute;border:none;box-shadow:none;background:transparent;border-radius:24%;transform:none}
+.zone:hover,.zone:focus-visible,.zone:active{background:transparent;outline:0;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.zone::after{content:"";position:absolute;pointer-events:none;left:var(--ax);top:var(--ay);width:clamp(23px,3.5vw,52px);aspect-ratio:16/12;margin-left:clamp(-26px,-1.75vw,-11.5px);background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23502921' d='M1 0h14v4h-2v2h-2v2H9v2H7V8H5V6H3V4H1z'/%3E%3Cpath fill='%23ffcf45' d='M2 1h12v2h-2v2h-2v2H8v1H7V7H6V5H4V3H2z'/%3E%3Cpath fill='%23fff5ae' d='M2 1h12v1H2z'/%3E%3C/svg%3E");opacity:0;filter:drop-shadow(0 2px 0 white)}
+.zone:focus-visible::after,.zone:active::after{opacity:1}
+@media(hover:hover){.zone:hover::after{opacity:1}}
+@keyframes hop{to{translate:0 -4px}}
+@media(prefers-reduced-motion:no-preference){body:not(.still) .zone:is(:hover,:focus-visible)::after{animation:hop .58s steps(3) infinite alternate}}
+.side{margin:8px;display:flex;flex-direction:column;justify-content:space-evenly;gap:10px;border:6px double var(--ink);padding:5%;box-shadow:none;font-size:clamp(16px,1.55vw,26px)}
+.cat{aspect-ratio:426/235;background:none 96.3% 16.8% /360.56% 435.74%;border-radius:10px}
+h1,h2,h3,p{margin:0 0 .55em}h1{font-size:1.65em}h2{font-size:1.32em}.primary{background:var(--gold);padding:.65em 1.2em;border:3px solid;box-shadow:0 4px var(--ink),inset 0 -5px #de763949;font-weight:900}.side .primary{font-size:1.28em}.tint{background:var(--lite);padding:12px 16px;border-radius:9px;border:2px solid var(--accent)}
+.bar{height:20px;background:var(--lite);border:2px solid var(--ink);border-radius:5px;overflow:hidden;position:relative;margin:10px 0}.bar i{height:100%;display:block;background:var(--accent)}.night .bar i{background:var(--gold)}.bar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(6.666% - 2px),#47222044 calc(6.666% - 2px) 6.666%)}
+.grid{display:grid;gap:15px;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));margin:16px 0}.card{text-align:left;padding:16px}.card small,small{font-weight:normal;opacity:.82}.card small{display:block}
+.text{font-size:var(--size,19px);line-height:var(--line,2);white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0}.blank{background:#ffefba;width:8em;margin:3px 5px;padding:2px 7px;border:0;border-bottom:2px solid #986633;border-radius:4px;line-height:1.65}.good,mark{background:#ccedce;color:#224931}.miss{background:#ffcbb9;color:#602419}mark{padding:2px}
+textarea{display:block;width:100%;min-height:90px;margin:10px 0;resize:vertical}details{margin:16px 0}summary{cursor:pointer;font-weight:bold}.item{padding:14px 0;border-bottom:1px dashed #997d70}.sub{opacity:.8;font-size:.92em}.alone header,.alone .extra{display:none}.alone main{max-width:900px}label{display:inline-block;margin:4px 10px 4px 0}#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:7px;padding:10px 22px;z-index:5}#msg:empty{display:none}
+@media(max-width:850px){header{gap:3px;padding:6px 2px;font-size:15px}header button{padding:4px 6px}.currency{margin:0}.home{display:block}.side{padding:15px;display:grid;grid-template-columns:1fr 1fr;align-items:center;margin:0;border-radius:0}.cat{display:none}.side .primary{padding:10px;font-size:1.05em}.side .tint{padding:7px}.side .next{font-size:14px}.row,.spread{gap:9px}main{margin:12px auto;padding:0 8px 30px}.box{border-width:2px}h1{font-size:1.32em}.brand{font-size:18px}header svg{margin:0}.zone span{font-size:10px;padding:0 3px}.text{font-size:min(1.25rem,var(--size,19px))}}
+@media(max-width:580px){header{justify-content:space-around}header button:nth-child(n+2):nth-child(-n+5){order:2;width:23%}header button:nth-child(2){margin-left:1%}.brand{width:45%;text-align:left}.side .next b{display:block}.side h2{font-size:1em}}
+.map,.cat,.buddy{background-image:url(A2.png)!important}.night .map,.night .cat,.night .buddy{background-image:url(C2.png)!important}.still *{transition:none!important;transform:none!important}header{justify-content:space-evenly}.side .tint{padding:1em}.next{padding:0 .4em}.side h2{font-weight:900}</style><body><style>
+#login{width:min(420px,94%);margin:4vh auto;padding:24px 32px}#login .cat{width:76%;margin:auto}#login h1{text-align:center;letter-spacing:4px;margin:6px 0}
+#login input,#login button{width:100%;margin:5px 0 10px}#login small{display:block}#problem{color:#973626;min-height:1.5em}#identity{background:var(--paper);text-align:right;padding:4px 4%;font-size:14px}#identity button{margin-left:10px}header:empty{display:none}
+</style>
+<div id="identity" hidden><b id="who"></b><button class="flat" id="status" onclick="refreshState()"></button><button class="flat" onclick="leave()">退出登录</button></div>
+<header></header><div id="page"></div><div id="msg" role=status></div>
+<form class="box" id="login" method="post">
+<div class="cat"></div><h1>背背岛</h1>
+<div>账号</div><input id="username" aria-label="账号" autocomplete="username" minlength="2" maxlength="24" required placeholder="中文、英文、数字或下划线">
+<div>密码</div><input type="password" id="pass" aria-label="密码" autocomplete="current-password" minlength="10" maxlength="128" required placeholder="至少 10 位，请使用独立密码">
+<div hidden id="invitation">一次性邀请码<input id="code" autocomplete="off" aria-label="邀请码"></div>
+<div id="problem" role="status"></div><button class="primary" id="submit">登录</button>
+<button type="button" id="swap" class="flat" onclick="gate(!joined)">首次登岛，用邀请码注册</button>
+<small>邀请内测 · 学习记录和笔记会同步到服务器。请勿填写敏感信息。关页前请确认已同步。</small>
+</form>
+<script src="cloud.js"></script>
+<style>
+.ornament{position:absolute;left:4%;bottom:8%;width:17%;height:auto;filter:drop-shadow(1px 1px white)}
+.second{left:13%;bottom:13%}.third{left:22%}
+.wave{pointer-events:none;position:absolute;top:22%;left:5%;height:4px;width:2%;background:#fff8cb;box-shadow:10px -6px #fff8cb,-4px 6px #fff8cb;animation:tide 3s steps(4) infinite}
+.two{top:76%;left:94%;animation-delay:-1.4s}
+@keyframes tide{0%,100%{opacity:.15}50%{opacity:.9;translate:5px 0}}
+.still .wave{display:none}
+@media(prefers-reduced-motion:reduce){.wave{display:none}}
+.night .sel{background:var(--gold)}
+.card{overflow-wrap:anywhere}
+.item,summary,.sub{overflow-wrap:anywhere}
+@media(max-width:580px){header{display:grid;grid-template-columns:repeat(4,1fr)}header .brand{width:100%;grid-column:span 2;padding-left:12px}header button:nth-child(n+2):nth-child(-n+5){order:2;width:100%;padding:5px 0}header .currency{margin:0}.blank{max-width:96%}.side .tint{padding:7px}.text{font-size:var(--size,19px)}}
+</style></body></html>
