@@ -6,9 +6,13 @@ async function api(path,method='GET',value){
  const headers={}
  if(token)headers.Authorization='Bearer '+token
  if(value)headers['Content-Type']='application/json'
- const response=await fetch(endpoint+path,{method,headers,credentials:'omit',body:JSON.stringify(value),cache:'no-store',signal:AbortSignal.timeout(20000)})
- if(!response.ok)throw response.status
- if(response.status!==204)return response.json()
+ const fallback=typeof AbortSignal.timeout!=='function'?new AbortController():null
+ const timeout=fallback?setTimeout(()=>fallback.abort(),20000):null
+ try{
+  const response=await fetch(endpoint+path,{method,headers,credentials:'omit',body:JSON.stringify(value),cache:'no-store',signal:fallback?.signal||AbortSignal.timeout(20000)})
+  if(!response.ok)throw response.status
+  if(response.status!==204)return await response.json()
+ }finally{if(timeout)clearTimeout(timeout)}
 }
 function gate(create){
  joined=create
@@ -21,25 +25,29 @@ function gate(create){
 }
 el('login').onsubmit=async e=>{
  e.preventDefault()
+ if(el('submit').disabled)return
  el('submit').disabled=el('swap').disabled=true
  el('problem').textContent='正在登岛…'
+ let unlocking
  try{
   if(!token){
    const password=el('pass').value
    let data=await api(joined?'join':'login','POST',{name:el('username').value.trim(),pwd:password,invite:el('code').value.trim()})
    token=data.token;account=data.name
-   await unlockDrafts(password);el('pass').value='';el('code').value=''
+   unlocking=unlockDrafts(password);el('pass').value='';el('code').value=''
    el('username').disabled=true;el('pass').required=el('code').required=false
   }
-  let [bank,snapshot]=await Promise.all([api('bank'),api('state')])
+  el('problem').textContent='正在载入题卡和进度…'
+  let [bank,snapshot]=await Promise.all([api('bank'),api('state'),unlocking])
   courses=bank;revision=snapshot.rev;initial=snapshot.state
   try{await findDrafts()}catch{vault=null}
   let script=document.createElement('script')
-  script.src='study.js?v=15'
+  script.src='study.js?v=16'
   script.onerror=()=>{el('problem').textContent='加载失败，请重试';el('submit').disabled=false}
   script.onload=()=>{el('login')?.remove();el('identity').hidden=false;el('who').textContent=account;syncLabel(vault?'已同步':'已同步 · 无本机暂存');showRecovery()}
   document.body.append(script)
  }catch(err){
+  await unlocking
   if(err===401){token='';el('username').disabled=false;el('pass').required=true;gate(false)}
   el('problem').textContent=({400:'请检查账号格式和密码长度',401:'账号或密码不正确',403:'邀请码无效或已使用',409:'这个账号已有人使用',429:'尝试过多，五分钟后再试'})[err]||'暂时连不上小岛，请稍后重试'
   el('submit').disabled=false;el('swap').disabled=!!token
@@ -64,7 +72,7 @@ async function unlockDrafts(password){
   if(!localStorage.getItem(saltName))localStorage.setItem(saltName,base64(crypto.getRandomValues(new Uint8Array(16))))
   const material=await crypto.subtle.importKey('raw',utf8.encode(password),'PBKDF2',false,['deriveKey'])
   vault=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unbase64(localStorage.getItem(saltName)),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
-  localID=localPrefix+crypto.randomUUID()
+  localID=localPrefix+(crypto.randomUUID?.()||base64(crypto.getRandomValues(new Uint8Array(16))))
  }catch{vault=null}
 }
 // Flask can return object keys in a different order.
@@ -235,15 +243,39 @@ window.addEventListener('offline',()=>{if(token&&!blocked)syncLabel(pending&&loc
 window.addEventListener('pagehide',()=>{if(pending&&!busy&&!blocked)push()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending)push();else if(!document.hidden&&token&&window.go&&!blocked)refreshState()})
 if(new Date().getHours()>=18||new Date().getHours()<6)document.body.classList.add('night')
-const artReady=new Set()
-function loadIslandArt(){
+const artReady=new Set(),artErrors=new Map()
+async function loadIslandArt(){
  const name=document.body.classList.contains('night')?'C2':'A2'
  if(artReady.has(name))return
  artReady.add(name)
+ const path=name+'.webp'
+ let src=path,cache
+ try{
+  if(globalThis.caches&&location.protocol==='https:'){
+   cache=await caches.open('bebe-island-art-v1')
+   let response=await cache.match(path)
+   if(!response){
+    response=await fetch(path,{credentials:'omit',cache:'force-cache'})
+    if(!response.ok||!response.headers.get('content-type')?.startsWith('image/'))throw Error('image')
+    cache.put(path,response.clone()).catch(()=>{})
+   }
+   src=URL.createObjectURL(await response.blob())
+  }
+ }catch{}
  const img=new Image()
- img.onload=()=>document.body.classList.add('ready'+name)
- img.onerror=()=>artReady.delete(name)
- img.src=name+'.webp'
+ img.onload=()=>{
+  document.body.style.setProperty('--map'+name,'url("'+src+'")')
+  document.body.classList.add('ready'+name)
+  artErrors.delete(name)
+ }
+ img.onerror=()=>{
+  if(src!==path){URL.revokeObjectURL(src);cache?.delete(path).catch(()=>{});src=path;img.src=src;return}
+  artReady.delete(name)
+  const count=(artErrors.get(name)||0)+1
+  artErrors.set(name,count)
+  if(count<=2&&navigator.onLine)setTimeout(loadIslandArt,3000*count)
+ }
+ img.src=src
 }
 let artTheme=document.body.classList.contains('night')
 new MutationObserver(()=>{
@@ -252,3 +284,4 @@ new MutationObserver(()=>{
 }).observe(document.body,{attributes:true,attributeFilter:['class']})
 loadIslandArt()
 window.addEventListener('online',loadIslandArt)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadIslandArt()})
