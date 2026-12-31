@@ -35,7 +35,7 @@ el('login').onsubmit=async e=>{
   courses=bank;revision=snapshot.rev;initial=snapshot.state
   try{await findDrafts()}catch{vault=null}
   let script=document.createElement('script')
-  script.src='study.js?v=14'
+  script.src='study.js?v=15'
   script.onerror=()=>{el('problem').textContent='加载失败，请重试';el('submit').disabled=false}
   script.onload=()=>{el('login')?.remove();el('identity').hidden=false;el('who').textContent=account;syncLabel(vault?'已同步':'已同步 · 无本机暂存');showRecovery()}
   document.body.append(script)
@@ -102,7 +102,9 @@ function storeLocal(){
   if(!busy&&!blocked&&pending)syncLabel('本机已暂存 · 待同步')
  }).catch(()=>{if(seq===localVersion){localOK=false;syncLabel('暂存失败 · 请勿关页')}})
 }
+let uncertain=null
 function confirmWrite(sent,rev){
+ uncertain=null
  revision=rev;ackNo=sent;retryMs=2000
  if(changeNo===sent){
   pending=false;localOK=false;localVersion++
@@ -160,6 +162,23 @@ async function push(){
  if(busy||blocked||!pending)return
  clearTimeout(delay)
  if(!navigator.onLine){retrySync();return}
+ // Reconcile an interrupted write before sending later edits from this tab.
+ if(uncertain&&uncertain.sent!==changeNo){
+  busy=true;syncLabel('核对上次同步')
+  try{
+   const latest=await api('state')
+   if(latest.rev===revision+1&&stateText(latest.state)===stateText(JSON.parse(uncertain.snapshot))){
+    confirmWrite(uncertain.sent,latest.rev)
+   }else if(latest.rev!==revision){
+    blocked=conflict=true;syncLabel('进度冲突 · 点此处理');return
+   }
+   uncertain=null
+  }catch(err){
+   if(err===401){blocked=true;syncLabel('登录过期 · 点此处理')}
+   else retrySync()
+   return
+  }finally{busy=false}
+ }
  busy=true;pending=false;syncLabel('同步中')
  const sent=changeNo,snapshot=JSON.stringify(st)
  try{
@@ -176,11 +195,11 @@ async function push(){
      if(pending)delay=setTimeout(push,20)
      return
     }
-   }catch{retrySync();return}
+   }catch{uncertain={sent,snapshot};retrySync();return}
    blocked=conflict=true;syncLabel('进度冲突 · 点此处理')
   }else if(err===401||err===413){
    blocked=true;syncLabel(err===401?'登录过期 · 点此处理':'记录过大 · 请导出')
-  }else retrySync()
+  }else{uncertain={sent,snapshot};retrySync()}
   return
  }finally{busy=false}
  if(pending)push()
@@ -196,7 +215,7 @@ async function refreshState(){
  if(busy)return
  try{
   const d=await api('state')
-  if(pending||busy)return
+  if(pending||busy||blocked)return
   if(d.rev>revision){
    if(confirm('另一设备更新了进度，加载最新进度并返回首页？')){
     st=d.state;revision=d.rev;go('home');showRecovery()
