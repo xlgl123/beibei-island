@@ -35,7 +35,7 @@ el('login').onsubmit=async e=>{
   courses=bank;revision=snapshot.rev;initial=snapshot.state
   try{await findDrafts()}catch{vault=null}
   let script=document.createElement('script')
-  script.src='study.js?v=10'
+  script.src='study.js?v=11'
   script.onerror=()=>{el('problem').textContent='加载失败，请重试';el('submit').disabled=false}
   script.onload=()=>{el('login')?.remove();el('identity').hidden=false;el('who').textContent=account;syncLabel(vault?'已同步':'已同步 · 无本机暂存');showRecovery()}
   document.body.append(script)

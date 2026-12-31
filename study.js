@@ -115,7 +115,7 @@ function readStage(){
  const earned=get(r).read?0:2
  get(r).read=true
  if(earned){st.days[day]=(st.days[day]||0)+1;st.coins+=earned}
- markStage(r,true,earned);session.ok++;session.pos++;next()
+ session.reaction='joy';markStage(r,true,earned);session.ok++;session.pos++;next()
 }
 function stageFinish(){
  const p=st.paths[session.track],n=session.stage,a=phaseInfo(p,n,pathRows(p))
@@ -331,12 +331,12 @@ st=initial||fresh()
 function say(s){clearTimeout(timer);$('#msg').textContent=s;timer=setTimeout(()=>$('#msg').textContent='',3200)}
 const today=()=>new Date().toLocaleDateString('sv-SE'),stat=r=>st.log[r.id]||{},get=r=>st.log[r.id]??={},bar=(n,t)=>'<div class="bar"><i style="width:'+Math.min(100,100*n/Math.max(1,t))+'%"></i></div>'
 const B=(text,act,cl='',extra='')=>'<button class="'+cl+'" onclick="'+act+'" '+extra+'>'+text+'</button>', box=s=>'<section class="box">'+s+'</section>',row=s=>'<div class="row">'+s+'</div>',spread=(...items)=>'<div class="spread">'+items.join('')+'</div>',grid=s=>'<div class="grid">'+s+'</div>',heading=s=>'<h1>'+esc(s)+'</h1>'
-function theme(){document.body.dataset.skin=Number(st.style)||0;document.body.classList.toggle('still',!!st.still);document.body.style.setProperty('--accent',['','#ff8e8a','#63d5b5','#ba99fc'][st.style]||'');let h=new Date().getHours();document.body.classList.toggle('night',st.theme===2||(!st.theme&&(h>=18||h<6)));document.body.style.setProperty('--size',(st.size||19)+'px');document.body.style.setProperty('--line',st.line||2)}
+function theme(){let skin=fitting??st.style;document.body.dataset.skin=Number(skin)||0;document.body.classList.toggle('still',!!st.still);document.body.style.setProperty('--accent',['','#ff8e8a','#63d5b5','#ba99fc'][skin]||'');let h=new Date().getHours();document.body.classList.toggle('night',st.theme===2||(!st.theme&&(h>=18||h<6)));document.body.style.setProperty('--size',(st.size||19)+'px');document.body.style.setProperty('--line',st.line||2)}
 function nav(){
 theme();document.body.classList.toggle('alone',focus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){fitting=null;if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -401,7 +401,7 @@ function startSprint(){
 }
 function sprintEnd(){
  const left=session.ids.map(id=>db[id]).filter(r=>stat(r).wrong)
- return box(heading('冲刺完成 · '+courses[session.c].key)+'<p>本轮 '+session.pos+' 题，自评通过 '+session.ok+' 题。</p>'+bar(session.ok,session.pos)+
+ return box(buddy()+heading('冲刺完成 · '+courses[session.c].key)+'<p>本轮 '+session.pos+' 题，自评通过 '+session.ok+' 题。</p>'+bar(session.ok,session.pos)+
  (left.length?'<h2>还要回顾 · '+left.length+'</h2>'+left.map(r=>'<p>'+esc(r.q)+'<br><small>'+(stat(r).recheck?'待巩固':'待纠正')+' · '+new Date(stat(r).due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'</small></p>').join(''):'<p>本组没有待处理错题。</p>')+
  row(B('再选一组','enterSprint('+session.c+')','primary')+B('本科错题',"filter='"+session.c+"';reviewTab=0;go('wrong')")+B('回到小岛',"go('home')")))
 }
@@ -580,13 +580,13 @@ let day=today();st.days[day]=(st.days[day]||0)+1
 earned+=(first?2:0)+(pass&&!hint?3:0)+(st.days[day]===st.goal?30:0)
 if((session.stage===5&&pass&&!hint||!session.stage&&x.lv===5)&&!x.medal){earned+=10;x.medal=true}
 if(session.m===2&&pass&&!hint&&!x.big){earned+=15;x.big=true}
-if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
+session.reaction=pass&&!hint?'joy':'rest';if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
 }
 function done(){if(session.sprint)return sprintEnd();if(session.stage)return stageFinish();
 if(session.slot?.startsWith('review')){
  let rs=[...new Set(session.ids)].map(id=>db[id]),left=rs.filter(r=>stat(r).wrong),wait=left.filter(r=>stat(r).recheck).length
- return box(heading('这组复习完成啦')+'<p>共 '+rs.length+' 题 · 已移出 '+(rs.length-left.length)+' · 待巩固 '+wait+' · 待纠正 '+(left.length-wait)+'</p>'+row(B('回错题本',"go('wrong')",'primary')+B('今日计划',"go('stats')")))
-}return box(heading('这一轮结束啦')+'<p>共练习 '+session.pos+' 次，独立或自评通过 '+session.ok+' 次。</p>'+row(B('回到小岛',"go('home')",'primary')+B('错题本',"go('wrong')")+B('继续选题',"go('course')")))}
+ return box(buddy()+heading('这组复习完成啦')+'<p>共 '+rs.length+' 题 · 已移出 '+(rs.length-left.length)+' · 待巩固 '+wait+' · 待纠正 '+(left.length-wait)+'</p>'+row(B('回错题本',"go('wrong')",'primary')+B('今日计划',"go('stats')")))
+}return box(buddy()+heading('这一轮结束啦')+'<p>共练习 '+session.pos+' 次，独立或自评通过 '+session.ok+' 次。</p>'+row(B('回到小岛',"go('home')",'primary')+B('错题本',"go('wrong')")+B('继续选题',"go('course')")))}
 // Recalling immediately after seeing an answer is only the first step.
 function recallResult(x,pass,assisted,now,deadline){
  if(!pass){x.wrong=true;delete x.recheck;return false}
@@ -708,14 +708,14 @@ function refund(i){
  st.bag=st.bag.filter(id=>id!==i);st.coins+=i*20;if(st.style===i)st.style=0;save();go('shop');say('已退回 '+i*20+' 个贝壳')
 }
 function shop(){
-let badges=[['初次登岛',Object.keys(st.days).length],['今日面包',st.days[today()]>=50],['回忆收藏家',all.filter(mastered).length>=100],['错题清扫员',all.filter(r=>stat(r).errors&&!stat(r).wrong).length>=20],...courses.map(c=>[c.key+'毕业',c.rows.every(mastered)])]
-return box(heading('贝壳商店 · '+st.coins)+'<p>首次练习 +2，独立答对 +3，错题通过 +5，首次掌握 +10，完成每日目标 +30。贝壳只用来换装饰。</p>'+'<p>换肤会改变导航、卡片、按钮、填空和进度条。岛屿原画仍随昼夜变化。</p>'+grid(['随昼夜变化',...colors.slice(1)].map((t,i)=>{
+
+return petRoom()+box(heading('贝壳商店')+'<div id="fitting" class="tint" hidden></div>'+'<p>首次练习 +2，独立答对 +3，错题巩固移出 +5，首次掌握 +10，完成每日目标 +30。贝壳只用来换装饰。</p>'+'<p>换肤会改变导航、卡片、按钮、填空和进度条。岛屿原画仍随昼夜变化。</p>'+grid(['随昼夜变化',...colors.slice(1)].map((t,i)=>{
  let owned=!i||st.bag.includes(i)
- return '<div class="sample" data-sample="'+i+'"><b>'+t+'</b><div class="swatch"><i></i><i></i><i></i></div>'+row(B(st.style===i?'已穿戴':owned?'换上':i*20+' 贝壳兑换','buy('+i+')','primary')+(i&&owned?B('退回 '+i*20+' 贝壳','refund('+i+')','flat'):''))+'</div>'
-}).join('')))+box(heading('成就册')+grid(badges.map(([t,yes])=>'<div class="tint" style="opacity:'+(yes?1:.56)+'">'+icon(3)+t+(yes?' · 达成':' · 未解锁')+'</div>').join('')))}
+ return '<div class="sample" data-sample="'+i+'"><b>'+t+'</b><div class="swatch"><i></i><i></i><i></i></div>'+row(B('试穿','fittingRoom('+i+')')+B(st.style===i?'已穿戴':owned?'换上':i*20+' 贝壳兑换','buy('+i+')','primary')+(i&&owned?B('退回 '+i*20+' 贝壳','refund('+i+')','flat'):''))+'</div>'
+}).join('')))+medals()}
 function buy(i){if(i&&!st.bag.includes(i)){if(st.coins<i*20)return say('贝壳还不够');if(!confirm('花 '+i*20+' 个贝壳兑换「'+colors[i]+'」？可随时退回。'))return;st.coins-=i*20;st.bag.push(i)}st.style=i;save();go('shop')}
 function settings(){
-return box(heading('小岛设置')+'<p>日间 06:00–18:00，其他时间为夜景。</p>'+row(['自动','日间','夜景'].map((s,i)=>B(s,'st.theme='+i+';save();go(\'set\')',st.theme===i?'sel':'')).join(''))+'<p></p><label>昵称 <input maxlength=12 value="'+esc(st.name)+'" onchange="st.name=this.value;save()"></label><label>每日目标 <input type=number min=1 max=999 value="'+st.goal+'" onchange="st.goal=Math.max(1,Math.min(999,Math.round(+this.value)));save()"></label><p>陪读岛民</p>'+row(pets.map((p,i)=>B(p,'st.pet='+i+';save();go(\'set\')',st.pet===i?'sel':'')).join(''))+'<p></p><label>字号 <input type=range min=15 max=26 value="'+(st.size||19)+'" oninput="st.size=+this.value;theme();save()"></label><label>行距 <input type=range min=1.5 max=2.6 step=.1 value="'+(st.line||2)+'" oninput="st.line=+this.value;theme();save()"></label><div class="text">阅读预览　从证明的终点倒推起点。</div><label><input type=checkbox '+(st.quiet?'checked':'')+' onchange="st.quiet=this.checked;save()">关闭鼓励语</label><label><input type=checkbox '+(st.still?'checked':'')+' onchange="st.still=this.checked;theme();save()">关闭动效</label>')+box(heading('学习记录')+'<p>自动同步到当前账号。点击顶部同步状态可检查云端进度。导入会替换本账号的进度。</p>'+row(B('导出记录','backup()','primary')+B('导入记录', "document.getElementById('importer').click()")+'<input hidden id=importer type=file accept=".json" onchange="restore(this.files[0])">')+'<p></p>累计练习 '+Object.values(st.days).reduce((a,b)=>a+b,0)+' 次，学习 '+Object.keys(st.days).length+' 天。')+box(heading('关于题库')+'依据五科课程整理稿制作。易混辨析采用同章或同科原文配对。练习以自评为准，内容未独立核对现行法条。')}
+return box(heading('小岛设置')+'<p>日间 06:00–18:00，其他时间为夜景。</p>'+row(['自动','日间','夜景'].map((s,i)=>B(s,'st.theme='+i+';save();go(\'set\')',st.theme===i?'sel':'')).join(''))+'<p></p><label>昵称 <input maxlength=12 value="'+esc(st.name)+'" onchange="st.name=this.value;save()"></label><label>每日目标 <input type=number min=1 max=999 value="'+st.goal+'" onchange="st.goal=Math.max(1,Math.min(999,Math.round(+this.value)));save()"></label><p>陪读岛民</p>'+row(pets.map((p,i)=>B(petArt(i)+p,'st.pet='+i+';save();go(\'set\')',st.pet===i?'sel':'')).join(''))+'<p></p><label>字号 <input type=range min=15 max=26 value="'+(st.size||19)+'" oninput="st.size=+this.value;theme();save()"></label><label>行距 <input type=range min=1.5 max=2.6 step=.1 value="'+(st.line||2)+'" oninput="st.line=+this.value;theme();save()"></label><div class="text">阅读预览　从证明的终点倒推起点。</div><label><input type=checkbox '+(st.quiet?'checked':'')+' onchange="st.quiet=this.checked;save()">关闭鼓励语</label><label><input type=checkbox '+(st.still?'checked':'')+' onchange="st.still=this.checked;theme();save()">关闭动效</label>')+box(heading('学习记录')+'<p>自动同步到当前账号。点击顶部同步状态可检查云端进度。导入会替换本账号的进度。</p>'+row(B('导出记录','backup()','primary')+B('导入记录', "document.getElementById('importer').click()")+'<input hidden id=importer type=file accept=".json" onchange="restore(this.files[0])">')+'<p></p>累计练习 '+Object.values(st.days).reduce((a,b)=>a+b,0)+' 次，学习 '+Object.keys(st.days).length+' 天。')+box(heading('关于题库')+'依据五科课程整理稿制作。易混辨析采用同章或同科原文配对。练习以自评为准，内容未独立核对现行法条。')}
 function backup(record=st,label='背背岛记录'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));a.download=label+'-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 async function restore(file){if(!file)return;try{
 let x=JSON.parse(await file.text());if(['line','size','theme','style','pet'].some(k=>x[k]!=null&&!Number.isFinite(x[k]))||x.last&&(!Number.isInteger(x.last.ok)||!Array.isArray(x.last.ids)||x.last.m<0||x.last.m>5||x.last.draft&&(!Number.isInteger(x.last.draft.level)||!Array.isArray(x.last.draft.answer)))||x.version!==1||!x.log||!x.days||!Array.isArray(x.bag)||!Number.isInteger(x.goal)||!Number.isInteger(x.coins)||Object.values(x.days).some(v=>!Number.isInteger(v))||Object.entries(x.log).some(([k,s])=>!Object.hasOwn(db,k)||!s||typeof s!=='object'||['lv','errors','count'].some(f=>s[f]!=null&&!Number.isInteger(s[f])))||x.last&&(!Number.isInteger(x.last.pos)||!Number.isInteger(x.last.m)||!x.last.ids[x.last.pos]||!x.last.ids.every(k=>Object.hasOwn(db,k))))throw Error()
@@ -723,6 +723,76 @@ if(!validPaths(x))throw Error()
 if(x.sheets&&Object.values(x.sheets).some(s=>!Number.isInteger(s.order)||!s.items))throw Error()
 if(x.runs&&Object.entries(x.runs).some(([k,v])=>k!==v.slot||!Number.isInteger(v.pos)||!Number.isInteger(v.ok)||!Number.isInteger(v.c)||!courses[v.c]||!Number.isInteger(v.m)||!modes[v.m]||!Array.isArray(v.ids)||!v.ids[v.pos]||!v.ids.every(i=>Object.hasOwn(db,i))||v.draft&&(!Number.isInteger(v.draft.level)||!Array.isArray(v.draft.answer))))throw Error()
 if(confirm('导入会替换当前学习进度。确认已备份并继续？')){st=x;save();go('home')}}catch{say('记录格式不匹配，未导入')}}
-function buddy(){let [x,y]=[[342,342],[796,363],[404,620],[837,642],[514,846]][st.pet]||[796,363];return '<div class="extra buddy" style="display:inline-block;width:66px;height:66px;vertical-align:middle;border:2px solid;border-radius:50%;background:none '+((x-80)/(1536-160)*100)+'% '+((y-80)/(1024-160)*100)+'% /960% 640%"></div>'}
+let fitting=null
+const hats=['不戴配饰','樱花发夹','星星王冠'],needs=[0,5,20]
+const lifetime=()=>Object.values(st.days).reduce((n,v)=>n+v,0)
+function petArt(i=st.pet,mood='',hat=st.hat||0){
+ if(!Number.isInteger(i)||!pets[i])i=1
+ const ink='#462739',cream='#fff4dc',pink='#ff93a4',gold='#ffbf43'
+ const fur=['#efad60',cream,'#fff7f5','#bd7651','#424978'][i]
+ let art=''
+ const rect=(x,y,w,h,c=ink)=>art+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>'
+ function tile(x,y,w,h,c){
+  rect(x+1,y,w-2,h);rect(x,y+1,w,h-2)
+  rect(x+1,y+1,w-2,h-2,c)
+ }
+ for(let x of [3,15]){
+  if(i===0||i===3){tile(x,5,6,6,fur);rect(x+2,7,2,2,pink)}
+  if(i===1){
+   let a=x===3?4:18,d=x===3?1:-1
+   for(let j=0;j<6;j++){rect(d===1?a:a-j,4+j,j+2,1);if(j>1)rect(d===1?a+1:a-j+1,4+j,j,1,pink)}
+  }
+ }
+ tile(4,8,16,12,fur);rect(7,7,10,2);rect(7,8,10,2,fur)
+ if(i===2)for(let x of [1,18]){tile(x,7,5,10,fur);rect(x+2,10,1,5,pink)}
+ if(i===1){rect(5,9,4,3,gold);rect(7,8,3,2,gold);rect(15,9,4,3,ink);rect(14,8,3,2,ink)}
+ if(i===4){rect(6,12,12,6,cream);for(let x of [7,13])rect(x,11,4,3,cream)}
+ if(i===0||i===3){rect(8,15,8,4,cream);rect(9,14,6,2,cream)}
+ for(let x of [7,15]){
+  if(mood==='joy'){rect(x,13,2,1);rect(x-1,14,1,1);rect(x+2,14,1,1)}
+  else if(mood==='rest')rect(x,14,2,1)
+  else{rect(x,12,2,3);rect(x,12,1,1,'white')}
+ }
+ for(let x of [6,16])rect(x,15,2,1,pink)
+ if(i===4){rect(10,15,4,1,gold);rect(11,16,2,1,'#f68c36')}
+ else{rect(11,15,2,1);rect(10,16,1,1);rect(13,16,1,1)}
+ if(hat===1){tile(14,5,7,5,pink);tile(15,4,5,7,pink);rect(15,6,5,3,pink);rect(17,7,1,1,gold)}
+ if(hat===2){rect(7,4,10,4);for(let x of [7,11,15])rect(x,2,2,3);rect(8,5,8,2,gold);for(let x of [8,11,14])rect(x,3,2,3,gold);rect(11,5,2,1,pink)}
+ return '<svg class="pixelPal" viewBox="0 0 24 22" aria-hidden="true">'+art+'</svg>'
+}
+function buddy(){
+ const mood=checked?'rest':session?.reaction||''
+ return B(petArt(st.pet,mood),'petTalk()','extra pal '+(mood==='joy'?'happy':''),'aria-label="'+(pets[st.pet]||'陪读伙伴')+'，点一下互动"')
+}
+function petTalk(){
+ const phrases=['把这一题藏进腮帮子里。','翻页吧，我帮你压住书角。','耳朵竖好啦，背给我听听。','先伸个懒腰，再背下一条。','冰面有点滑，慢慢走也算前进。']
+ say(pets[st.pet]+' · '+phrases[st.pet])
+}
+function equipPal(i,h){
+ if(!pets[i]||!hats[h]||lifetime()<needs[h])return
+ st.pet=i;st.hat=h;save();refreshStall()
+}
+function refreshStall(){
+ let y=window.scrollY;go('shop');window.scrollTo(0,y)
+}
+function fittingRoom(i){
+ fitting=i;theme()
+ const banner=$('#fitting')
+ banner.hidden=i===null
+ banner.innerHTML=i===null?'':spread('<b>试穿中 · '+(colors[i]||'随昼夜变化')+'（未扣贝壳）</b>',B('结束试穿','fittingRoom(null)'))
+ if(i!==null)banner.scrollIntoView({block:'center'})
+}
+function petRoom(){
+ const n=lifetime(),hat=st.hat||0
+ return box(spread(heading('陪读小屋'),'<b>'+icon(4)+st.coins+' 贝壳</b>')+
+ '<div class="palRow">'+pets.map((t,i)=>B(petArt(i,i===st.pet?'joy':'',hat)+'<br>'+t,'equipPal('+i+','+hat+')',i===st.pet?'sel':'','aria-pressed="'+(i===st.pet)+'"')).join('')+'</div>'+
+ '<p>'+pets[st.pet]+'陪你读书 · 全岛累计练习 '+n+' 次</p>'+row(hats.map((t,h)=>B(t+(n<needs[h]?' · 还差 '+(needs[h]-n)+' 次':''),'equipPal('+st.pet+','+h+')',h===hat?'sel':'',n<needs[h]?'disabled':'')).join(''))+
+ '<small>配饰随练习解锁，所有伙伴都能戴。答题时点头像可以互动。</small>')
+}
+function medals(){
+ const best=Math.max(0,...Object.values(st.days))
+ const badges=[['初次登岛',Object.keys(st.days).length,1],['樱花发夹',lifetime(),5],['星星王冠',lifetime(),20],['今日面包 · 单日练习',best,50],['回忆收藏家 · 自由满级',all.filter(mastered).length,100],['错题清扫员 · 已移出',all.filter(r=>stat(r).errors&&!stat(r).wrong).length,20],...courses.map(c=>[c.key+'毕业 · 自由满级',c.rows.filter(mastered).length,c.rows.length])]
+ return box(heading('成就册')+grid(badges.map(([t,n,total])=>'<div class="tint">'+icon(3)+t+bar(n,total)+'<small>'+(n>=total?'已达成':'还差 '+(total-n))+' · '+n+' / '+total+'</small></div>').join('')))
+}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&route==='quiz'&&e.target.matches('input.blank')){e.preventDefault();let a=[...page.querySelectorAll('input.blank')];let nxt=a[a.indexOf(e.target)+1];if(nxt)nxt.focus();else if(!checked)check()}})
 go('home');setInterval(()=>{theme();if(route==='home')page.innerHTML=home()},60000)
