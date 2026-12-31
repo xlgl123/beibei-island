@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>背背岛 · BEBE ISLE</title>
-<link rel="preload" as="script" href="study.js?v=6"><style>
+<link rel="preload" as="script" href="study.js?v=7"><style>
 *{box-sizing:border-box}body{--ink:#502921;--bg:#fff7e6;--paper:#fffdf6;--accent:#ffadc1;--lite:#ffe3e6;--gold:#ffdc71;--sea:#77cbef;margin:0;background-color:var(--bg);background-image:linear-gradient(#aa714212 1px,transparent 1px),linear-gradient(90deg,#aa714212 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.65 "Microsoft YaHei",sans-serif}
 body.night{--ink:#24204b;--bg:#1b2050;--paper:#fff8eb;--accent:#b8a6ff;--lite:#e6dcff;--gold:#ffd752;--sea:#163997;--pic:url(C2.webp)}
 button,input,textarea,select{font:inherit;color:inherit;max-width:100%}button,select{cursor:pointer;font-weight:bold}button,input,select,textarea{padding:7px 13px;background:var(--paper);border:2px solid var(--ink);border-radius:7px}button{box-shadow:0 3px var(--ink);transition:transform .12s}button:hover{transform:translateY(-2px);background-color:var(--lite)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible,input:focus,textarea:focus{outline:3px solid #4195dc;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
@@ -27,7 +27,10 @@ h1,h2,h3,p{margin:0 0 .55em}h1{font-size:1.65em}h2{font-size:1.32em}.primary{bac
 textarea{display:block;width:100%;min-height:90px;margin:10px 0;resize:vertical}details{margin:16px 0}summary{cursor:pointer;font-weight:bold}.item{padding:14px 0;border-bottom:1px dashed #997d70}.sub{opacity:.8;font-size:.92em}.alone header,.alone .extra{display:none}.alone main{max-width:900px}label{display:inline-block;margin:4px 10px 4px 0}#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:7px;padding:10px 22px;z-index:5}#msg:empty{display:none}
 @media(max-width:850px){header{gap:3px;padding:6px 2px;font-size:15px}header button{padding:4px 6px}.currency{margin:0}.home{display:block}.side{padding:15px;display:grid;grid-template-columns:1fr 1fr;align-items:center;margin:0;border-radius:0}.cat{display:none}.side .primary{padding:10px;font-size:1.05em}.side .tint{padding:7px}.side .next{font-size:14px}.row,.spread{gap:9px}main{margin:12px auto;padding:0 8px 30px}.box{border-width:2px}h1{font-size:1.32em}.brand{font-size:18px}header svg{margin:0}.zone span{font-size:10px;padding:0 3px}.text{font-size:min(1.25rem,var(--size,19px))}}
 @media(max-width:580px){header{justify-content:space-around}header button:nth-child(n+2):nth-child(-n+5){order:2;width:23%}header button:nth-child(2){margin-left:1%}.brand{width:45%;text-align:left}.side .next b{display:block}.side h2{font-size:1em}}
-.map,.cat,.buddy{background-image:url(A2.webp)!important}.night .map,.night .cat,.night .buddy{background-image:url(C2.webp)!important}.still *{transition:none!important;transform:none!important}header{justify-content:space-evenly}.side .tint{padding:1em}.next{padding:0 .4em}.side h2{font-weight:900}</style><body><style>
+.map,.cat,.buddy{background-image:url(A2.webp)!important}.night .map,.night .cat,.night .buddy{background-image:url(C2.webp)!important}.still *{transition:none!important;transform:none!important}header{justify-content:space-evenly}.side .tint{padding:1em}.next{padding:0 .4em}.side h2{font-weight:900}.reviewActions,.reviewTabs{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+.reviewTabs button{flex:1 1 auto;padding:6px;font-size:15px;min-height:42px}
+@media(max-width:600px){.reviewTabs,.reviewActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.reviewActions .primary{grid-column:1/-1}.reviewActions button{padding:6px;font-size:15px;min-height:44px}}
+</style><body><style>
 body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .zone::before{content:attr(aria-label);display:inline-block;padding:4px 9px;border:2px solid;border-radius:6px;background:var(--paper);font-size:clamp(12px,2vw,22px)}
 body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .cat::before{content:"BEBE ISLE";display:grid;place-items:center;height:100%;font-weight:900;letter-spacing:4px;color:var(--ink)}
 #login{width:min(420px,94%);margin:4vh auto;padding:24px 32px}#login .cat{width:76%;margin:auto}#login h1{text-align:center;letter-spacing:4px;margin:6px 0}
@@ -51,7 +54,7 @@ body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .cat::before{content:"B
 <button type="button" id="swap" class="flat" onclick="gate(!joined)">首次登岛，用邀请码注册</button>
 <small>邀请内测 · 学习记录和笔记会同步到服务器。请勿填写敏感信息。未同步进度会在本机加密暂存，关页前请确认已同步。</small>
 </form>
-<script src="cloud.js?v=6"></script>
+<script src="cloud.js?v=7"></script>
 <style>
 .ornament{position:absolute;left:4%;bottom:8%;width:17%;height:auto;filter:drop-shadow(1px 1px white)}
 .second{left:13%;bottom:13%}.third{left:22%}
@@ -88,4 +91,7 @@ body[data-skin]:not([data-skin="0"]) .side{box-shadow:inset 0 0 0 6px var(--lite
 .matrix span{border-radius:4px}.matrix>*{padding:4px}
 @media(max-width:580px){.stepCard,.journey{padding:10px}.journey .steps{gap:4px;font-size:12px}.matrix{font-size:12px;gap:2px}.matrix>*{padding:3px 0}.stepCard button{padding:6px 9px}}
 @media(max-width:580px){input,textarea,select{font-size:max(16px,1em)}.blank{min-height:42px}input.blank{scroll-margin-block:18vh}.row button,.spread button,summary{min-height:42px}button,summary{touch-action:manipulation}main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}}
+.reviewActions,.reviewTabs{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+.reviewTabs button{flex:1 1 auto;padding:6px;font-size:15px;min-height:42px}
+@media(max-width:600px){.reviewTabs,.reviewActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.reviewActions .primary{grid-column:1/-1}.reviewActions button{padding:6px;font-size:15px;min-height:44px}}
 </style></body></html>

@@ -214,9 +214,9 @@ function planRows(){
  let remaining=Math.max(0,st.goal-(st.days[today()]||0))
  let lists=active.map(c=>{
   let days=Math.max(1,Math.ceil((exam(c)-Date.now())/86400000))
-  let choices=c.rows.filter(r=>due(r)||stat(r).wrong||!practiced(r)||!mastered(r))
+  let choices=c.rows.filter(r=>stat(r).wrong?due(r):due(r)||!practiced(r)||!mastered(r))
   const rank=r=>stat(r).wrong?0:due(r)?1:!practiced(r)&&r.focus?2:!practiced(r)?3:4
-  choices.sort((a,b)=>rank(a)-rank(b)||(stat(a).due||0)-(stat(b).due||0))
+  choices.sort((a,b)=>rank(a)-rank(b)||reviewOrder(a,b))
   return {c,choices,limit:Math.max(choices.filter(r=>rank(r)<2).length,Math.ceil(c.rows.filter(r=>!practiced(r)).length/days)),list:[]}
  })
  for(let it of lists){let n=Math.min(remaining,it.limit);it.list=it.choices.splice(0,n);remaining-=it.list.length}
@@ -245,7 +245,7 @@ function dashboard(){
  for(const r of all){let k=courses[r.i].key+' · '+r.chapter;chapters.set(k,(chapters.get(k)||0)+(stat(r).wrong?1:0))}
  let weak=[...chapters].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5)
  let top=all.filter(r=>stat(r).errors).sort((a,b)=>stat(b).errors-stat(a).errors).slice(0,5)
- return box(spread(heading('今日计划'),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>优先临考科目的错题、到期题与重点。目标可在设置调整。</small>'+grid(plan||'今天的计划已完成，可以自由复习。'))+
+ return box(spread(heading('今日计划'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>优先临考科目的错题、到期题与重点。目标可在设置调整。</small>'+grid(plan||'今天的计划已完成，可以自由复习。'))+
  box(heading('学习记录')+'近 28 天 · 每格为练习次数<div class="calendar">'+timeline+'</div><p>近七天自评通过率（从更新日起统计）</p>'+days.slice(-7).map(day=>day.slice(-5)+' '+rate(day)).join('　')+'<p>今日有效学习 '+Math.floor((history[today()]?.seconds||0)/60)+' 分钟 · 仅计活跃答题页</p>'+
  grid(courses.map((c,i)=>B('<b>'+c.key+'</b>'+tally(c.rows)+'<small>剩余未练 '+c.rows.filter(r=>!practiced(r)).length+'</small>','openCourse('+i+')','card')).join('')))+
  box(heading('易错章节')+(weak.map(([k,n])=>esc(k)+' · '+n+' 道待复习').join('<br>')||'暂时没有待复习错题。')+'<hr><h2>历史易错题</h2>'+top.map(r=>B(esc(r.q)+' · '+stat(r).errors+' 次',"begin([db['"+r.id+"']],0,'single:"+r.id+"')",'card')).join(''))
@@ -281,7 +281,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',focus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:library,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -358,12 +358,12 @@ function restart(j){
  save();go('course')
 }
 function begin(rs,m,kind='course'){
- let slot=runID(m,kind),existing=slotMap()[slot]
+ let slot=kind.startsWith("review")?kind:runID(m,kind),existing=slotMap()[slot]
  if(existing)return resume(existing)
- let rows=m===5?rs.slice().sort((a,b)=>(stat(a).due||0)-(stat(b).due||0)):subset(rs,m)
+ let rows=m===5?rs.slice().sort(reviewOrder):subset(rs,m)
  if(!rows.length)return say('当前范围没有待练题')
  if(shuffle&&m!==5)mix(rows)
- let label=kind==='course'?(chapter||'全部章节')+(priority?' · 重点':''):kind.startsWith('plan')?'今日计划':kind.startsWith('single')?'单题':kind.startsWith('fav')?'收藏':kind.startsWith('wrong')?'错题本':'到期复习'
+ let label=kind==='course'?(chapter||'全部章节')+(priority?' · 重点':''):kind.startsWith('plan')?'今日计划':kind.startsWith('single')?'单题':kind.startsWith('fav')?'收藏':kind.startsWith('review')||kind.startsWith('wrong')?'错题本':'到期复习'
  session={slot,m,c:subject,chapter,priority,shuffle,label,ids:rows.map(r=>r.id),pos:0,strict,ok:0,first:rows.length}
  next()
 }
@@ -452,19 +452,78 @@ let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++
 if(!sheetMode&&[0,1,5].includes(session.m)&&blanks.length)rememberTerms(r,x,blanks,answer,session.strict)
 let now=Date.now(),first=!x.count&&!x.stageTries,earned=0
 if(!pass){x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:answer.join(' / ')||'口头回忆';if(!session.stage&&g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
-else{session.ok++;if(x.wrong)earned+=5;x.wrong=false}
+else session.ok++
 if(!session.stage){
 x.modes=[...new Set([...(x.modes||[]),sheetMode?6:session.m])];x.count=(x.count||0)+1;x.lv=pass?Math.min(5,level+(hint?0:g===3&&session.m!==1?2:1)):Math.max(1,level-1)
 }else x.stageTries=(x.stageTries||0)+1
 let delay=[3,10,1440,x.lv===5?4320:1440][g]*60000,deadline=exam(courses[r.i]).getTime()-3600000
 x.due=now+(deadline>now?Math.min(delay,deadline-now):delay)
+let cleared=recallResult(x,pass,hint,now,deadline)
+if(cleared)earned+=5
 let day=today();st.days[day]=(st.days[day]||0)+1
 earned+=(first?2:0)+(pass&&!hint?3:0)+(st.days[day]===st.goal?30:0)
 if((session.stage===5&&pass&&!hint||!session.stage&&x.lv===5)&&!x.medal){earned+=10;x.medal=true}
 if(session.m===2&&pass&&!hint&&!x.big){earned+=15;x.big=true}
-if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet)say((pass?'已记录':'留给下一轮再练')+(earned?'　贝壳 +'+earned:''))
+if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
 }
-function done(){if(session.stage)return stageFinish();return box(heading('这一轮结束啦')+'<p>共练习 '+session.pos+' 次，独立或自评通过 '+session.ok+' 次。</p>'+row(B('回到小岛',"go('home')",'primary')+B('错题本',"go('wrong')")+B('继续选题',"go('course')")))}
+function done(){if(session.stage)return stageFinish();
+if(session.slot?.startsWith('review')){
+ let rs=[...new Set(session.ids)].map(id=>db[id]),left=rs.filter(r=>stat(r).wrong),wait=left.filter(r=>stat(r).recheck).length
+ return box(heading('这组复习完成啦')+'<p>共 '+rs.length+' 题 · 已移出 '+(rs.length-left.length)+' · 待巩固 '+wait+' · 待纠正 '+(left.length-wait)+'</p>'+row(B('回错题本',"go('wrong')",'primary')+B('今日计划',"go('stats')")))
+}return box(heading('这一轮结束啦')+'<p>共练习 '+session.pos+' 次，独立或自评通过 '+session.ok+' 次。</p>'+row(B('回到小岛',"go('home')",'primary')+B('错题本',"go('wrong')")+B('继续选题',"go('course')")))}
+// Recalling immediately after seeing an answer is only the first step.
+function recallResult(x,pass,assisted,now,deadline){
+ if(!pass){x.wrong=true;delete x.recheck;return false}
+ if(!x.wrong)return false
+ if(!assisted&&x.recheck&&now>=x.recheck){
+  x.wrong=false;delete x.recheck;return true
+ }
+ const gap=deadline>now?Math.min(600000,deadline-now):600000
+ if(assisted){delete x.recheck;x.due=now+gap}
+ else{x.recheck=x.recheck||now+gap;x.due=x.recheck}
+ return false
+}
+let reviewTab=0
+function reviewOrder(a,b){
+ const x=stat(a),y=stat(b)
+ return Number(due(b))-Number(due(a))||Number(!!y.wrong)-Number(!!x.wrong)||
+ (y.errors||0)-(x.errors||0)||exam(courses[a.i])-exam(courses[b.i])||(x.due||0)-(y.due||0)
+}
+function wrongScope(){
+ return all.filter(r=>stat(r).wrong&&(!filter||r.i===Number(filter))).sort(reviewOrder)
+}
+function tabRows(rs){
+ return rs.filter(r=>[true,due(r),!!stat(r).recheck,stat(r).errors>=2][reviewTab])
+}
+function reviewKey(short){
+ return 'review'+(short?'Due':reviewTab)+'-'+filter
+}
+function startReview(short){
+ const key=reviewKey(short),saved=slotMap()[key]
+ if(saved)return resume(saved)
+ const rs=wrongScope(),rows=short?rs.filter(due).slice(0,10):tabRows(rs)
+ if(!rows.length)return go('wrong')
+ subject=rows[0].i;chapter='';priority=shuffle=strict=false
+ begin(rows,5,key)
+}
+function reviewDesk(){
+ const rs=wrongScope(),rows=tabRows(rs),ready=rs.filter(due).length
+ const counts=[rs.length,ready,rs.filter(r=>stat(r).recheck).length,rs.filter(r=>stat(r).errors>=2).length]
+ const tabs=['全部','已到期','待巩固','反复错'].map((s,i)=>B(s+' '+counts[i],"reviewTab="+i+";go('wrong')",i===reviewTab?'sel':'','aria-pressed="'+(i===reviewTab)+'"')).join('')
+ function launch(short){
+  const v=slotMap()[reviewKey(short)]
+  const name=short?'到期小练':'当前分组'
+  return v|| (short?ready:rows.length)?B(v?'继续'+name+' '+v.pos+'/'+v.ids.length:short?'先练到期 '+Math.min(ready,10)+' 题':'练这组 '+rows.length+' 题','startReview('+short+')',short?'primary':''):''
+ }
+ const picker='<select aria-label="筛选科目" onchange="filter=this.value;go(route)"><option value="">全部科目</option>'+courses.map((c,i)=>'<option value="'+i+'" '+(filter===String(i)?'selected':'')+'>'+esc(c.key)+'</option>').join('')+'</select>'
+ const list=rows.map(r=>{
+  const x=stat(r),time=new Date(x.due)
+  const label=due(r)?'现在可练':time.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 回顾'
+  return '<details class="item"><summary><small>'+esc(courses[r.i].key)+' · 错 '+x.errors+' 次 · '+(x.recheck?'待巩固':'待纠正')+' · '+label+'</small><br>'+esc(r.q)+'</summary><p>上次失误　'+esc(x.old)+'</p><div class="text">'+esc(r.a)+'</div><p>'+esc(r.source)+'</p><p>'+esc(x.note)+'</p>'+B('单题重练',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+'</details>'
+ }).join('')
+ return box(spread(heading('错题本 · '+rs.length),picker)+'<div class="tint">独立答对一次，进入待巩固。通常隔 10 分钟再独立答对，才移出错题本。提前练不跳过间隔，用提示后重新计次。</div>'+'<div class="reviewActions">'+launch(true)+launch(false)+B('刷新到期题',"go('wrong')",'flat')+'</div><div class="reviewTabs">'+tabs+'</div>'+(list||'<p>这组暂时没有错题。</p>'))
+}
+
 function library(){let wrong=route==='wrong',rs=all.filter(r=>stat(r)[wrong?'wrong':'fav']&&(!filter||r.i===Number(filter)))
 return box(spread(heading((wrong?'错题本':'我的收藏')+' · '+rs.length),B('开始复习','reviewLib()','primary'))+'<select aria-label="筛选科目" onchange="filter=this.value;go(route)"><option value="">全部科目</option>'+courses.map((c,i)=>'<option value="'+i+'" '+(filter===String(i)?'selected':'')+'>'+c.key+'</option>').join('')+'</select>'+(rs.map(r=>{let s=stat(r);return '<details class="item"><summary>'+courses[r.i].key+' · '+esc(r.q)+'</summary>'+(wrong?'错过 '+s.errors+' 次，上次作答 '+esc(s.old):'')+'<div class="text">'+esc(r.a)+'</div><p>'+esc(r.source)+'</p><p>'+esc(s.note)+'</p>'+row(B('重练',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+(!wrong?B('移出收藏',"st.log['"+r.id+"'].fav=false;save();go(route)"):'') )+'</details>'}).join('')||'<p>这里暂时没有题目。</p>'))}
 function reviewLib(){begin(all.filter(r=>stat(r)[route==='wrong'?'wrong':'fav']&&(!filter||r.i===Number(filter))),route==='wrong'?5:0,route+filter)}
