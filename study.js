@@ -171,7 +171,7 @@ function pathPage(){
  }).join('')
  let legend='— 未练　读 已读　✓ 独立通过　提 看过提示　补 待复习'
  return box(spread(heading(courses[subject].key+' · 渐进闯关'),B('返回课程',"go('course')"))+
- '<p>'+esc(shortName(chapter,priority))+' · 综合掌握度 <b>'+pathScore(p,rs)+'</b></p><small>五关等权。初读计已读，后四关计独立通过。中间三关全练完且至少 80% 独立通过即可晋级，已解锁的关卡保持开放。进度按每题各关最近一次自评计算，补练通过可提高掌握度。</small>'+cards)+
+ '<p>'+esc(shortName(chapter,priority))+' · 综合掌握度 <b>'+pathScore(p,rs)+'</b></p><small>第二至第五关每题先看原文，点「开始填空」再作答。预读不计提示。五关等权。初读计已读，后四关计独立通过。中间三关全练完且至少 80% 独立通过即可晋级，已解锁的关卡保持开放。进度按每题各关最近一次自评计算，补练通过可提高掌握度。</small>'+cards)+
  box('<h2>逐题掌握表</h2><small>'+legend+'</small><div class="matrix"><b>题目</b>'+phases.map(t=>'<b>'+t.slice(0,2)+'</b>').join('')+
  rs.map((r,i)=>'<details><summary>'+(i+1)+' · '+esc(r.q.slice(0,22))+(r.q.length>22?'…':'')+'</summary>'+esc(r.q)+'</details>'+phaseIds.map(n=>{let m=p.marks[r.id]?.[n-1]||0;return '<span class="'+(m===3?'good':m?'miss':'')+'">'+(['—','补','提',n===1?'读':'✓'][m])+'</span>'}).join('')).join('')+'</div>')
 }
@@ -201,6 +201,14 @@ function markStage(r,pass,earned){
  if(session.pos+1===session.ids.length&&phaseInfo(p,n,pathRows(p)).clear&&p.unlocked===n&&n<5){
   p.unlocked++;session.opened=true
  }
+}
+// Pre-reading is separate from hints, grades and the initial reading stage.
+let stagePreview=false
+function startStageAnswer(){
+ if(route!=='quiz'||!stagePreview||!session?.stage||checked)return
+ stagePreview=false
+ go('quiz')
+ persist()
 }
 function readStage(){
  if(route!=='quiz'||session.stage!==1)return
@@ -460,17 +468,17 @@ const modes=['关键词填空','自由分级','大题骨架','易混辨析','极
 let all=[],db={}
 courses.forEach((c,i)=>c.rows.forEach((r,j)=>{r.id=i+'-'+j;r.i=i;db[r.id]=r;all.push(r)}))
 const key='bebe-isle-1',fresh=()=>({version:1,log:{},days:{},goal:60,theme:0,coins:0,bag:[],style:0,pet:1})
-let st=fresh(),timer,route='',subject=0,chapter='',priority=false,shuffle=false,strict=false,session=null,idx=0,answer=[],checked=false,hint=false,round=0,level=1,options=[],filter='',order=0,focus=false
+let st=fresh(),timer,route='',subject=0,chapter='',priority=false,shuffle=false,strict=false,session=null,idx=0,answer=[],checked=false,hint=false,round=0,level=1,options=[],filter='',order=0,quizFocus=false
 st=initial||fresh()
 function say(s){clearTimeout(timer);$('#msg').textContent=s;timer=setTimeout(()=>$('#msg').textContent='',3200)}
 const today=()=>new Date().toLocaleDateString('sv-SE'),stat=r=>st.log[r.id]||{},get=r=>st.log[r.id]??={},bar=(n,t)=>'<div class="bar"><i style="width:'+Math.min(100,100*n/Math.max(1,t))+'%"></i></div>'
 const B=(text,act,cl='',extra='')=>'<button class="'+cl+'" onclick="'+act+'" '+extra+'>'+text+'</button>', box=s=>'<section class="box">'+s+'</section>',row=s=>'<div class="row">'+s+'</div>',spread=(...items)=>'<div class="spread">'+items.join('')+'</div>',grid=s=>'<div class="grid">'+s+'</div>',heading=s=>'<h1>'+esc(s)+'</h1>'
 function theme(){let skin=fitting??st.style;document.body.dataset.skin=Number(skin)||0;document.body.classList.toggle('still',!!st.still);document.body.style.setProperty('--accent',['','#ff8e8a','#63d5b5','#ba99fc'][skin]||'');let h=new Date().getHours();document.body.classList.toggle('night',st.theme===2||(!st.theme&&(h>=18||h<6)));document.body.style.setProperty('--size',(st.size||19)+'px');document.body.style.setProperty('--line',st.line||2)}
 function nav(){
-theme();document.body.classList.toggle('alone',focus&&route==='quiz')
+theme();document.body.classList.toggle('alone',quizFocus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')focus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -839,7 +847,7 @@ function resume(v){
 }
 function persist(){
  if(st.last&&(route==='quiz'||route==='repair')){
-  st.last.t=activityStamp();st.last.draft={lockedKeys,preciseBlanks,legacyDraft,answer:[...answer],level,hint,round,checked,options:options.map(o=>o.id)}
+  st.last.t=activityStamp();st.last.draft={stagePreview,lockedKeys,preciseBlanks,legacyDraft,answer:[...answer],level,hint,round,checked,options:options.map(o=>o.id)}
   slotMap()[st.last.slot]=st.last;save()
  }
 }
@@ -850,6 +858,8 @@ function next(draft){
   delete slots[session.slot];st.last=Object.values(slots).sort((a,b)=>b.t-a.t)[0]||null;save();go('done');return
  }
  let r=current();subject=r.i;preciseBlanks=draft?.preciseBlanks??!draft?.lockedKeys;lockedKeys=draft?.lockedKeys||null;legacyDraft=!!draft&&(draft.legacyDraft??!draft.lockedKeys);answer=draft?.answer||[];checked=!!draft?.checked;hint=!!draft?.hint;level=session.stage||draft?.level||stat(r).lv||1;round=draft?.round||0;options=(draft?.options||[]).map(k=>db[k]).filter(Boolean)
+ // A pre-update draft with no preview flag already belongs to the answering screen.
+ stagePreview=session.stage>1&&!checked&&(!draft||draft.stagePreview===true)
  session.t=activityStamp();st.last=slots[session.slot]=structuredClone(session)
  if(draft)st.last.draft=draft
  save();go('quiz')
@@ -877,7 +887,7 @@ s+=session.m===4?B(checked||answer[j]?esc(k):'点开 '+(j+1),'reveal(this,'+j+')
 start=u}return s+maskedText(r.a.slice(start),hiddenWords)}
 function reveal(el,j){answer[j]=blanks[j];persist();el.textContent=blanks[j];el.classList.add('good')}
 function check(){
- if(checked)return
+ if(checked||stagePreview||session?.stage===1)return
  checked=true;persist();go('quiz')
  const result=$('#result')
  if(!result)return
@@ -931,8 +941,8 @@ function deckFinish(){
 function quiz(){
 if(session.cards){blanks=[];return deckCard(current())}
 let r=current(),m=session.m,s=stat(r),n=session.pos+1;blanks=[]
-let intro=session.stage===1||m===1&&level===1&&!choiceKey(r),long=m===2||m===1&&level===5&&(!choiceKey(r)||session.stage)||session.stage===4
-let t=spread(buddy()+B(session.topic!=null?'易混专项':session.gap?'章节查漏':session.sprint?'冲刺清单':session.stage?'关卡':'返回课程',session.topic!=null?"go('topics')":session.gap?"go('gaps')":session.sprint?'enterSprint('+session.c+')':session.stage?"go('path')":"go('course')",'flat')+'<b>'+titleRun(session)+'　'+n+' / '+session.ids.length+'</b>',row(B(focus?'退出专注':'专注',"focus=!focus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(session.stage===1?' · 阅读':session.strict?' · 逐字':' · 自评')+(session.stage?'':' · Lv.'+level)+'</p>'
+let intro=stagePreview||session.stage===1||m===1&&level===1&&!choiceKey(r),long=m===2||m===1&&level===5&&(!choiceKey(r)||session.stage)||session.stage===4
+let t=spread(buddy()+B(session.topic!=null?'易混专项':session.gap?'章节查漏':session.sprint?'冲刺清单':session.stage?'关卡':'返回课程',session.topic!=null?"go('topics')":session.gap?"go('gaps')":session.sprint?'enterSprint('+session.c+')':session.stage?"go('path')":"go('course')",'flat')+'<b>'+titleRun(session)+'　'+n+' / '+session.ids.length+'</b>',row(B(quizFocus?'退出专注':'专注',"quizFocus=!quizFocus;go('quiz')")+B(icon(3)+(s.fav?'已收藏':'收藏'),"toggleFav(this)")))+bar(n-1,session.ids.length)+'<p class="sub">'+courses[r.i].key+' · '+esc(r.chapter)+(r.focus?' · 重点':'')+(stagePreview?' · 原文复习':session.stage===1?' · 阅读':session.strict?' · 逐字':' · 自评')+(session.stage?'':' · Lv.'+level)+'</p>'
 if(session.sprint)t+='<small class="tint">'+(sprintNames[session.why?.[session.pos]]||'考前冲刺')+'</small>'
 let question=esc(r.q)
 let body=''
@@ -952,6 +962,7 @@ else {body=parts(r,m===1?[0,0,1,3,12][level]:m===4?12:4)}
 t+='<h2>'+question+'</h2><div class="text">'+body+'</div>'
 if(!session.stage&&m===1&&!checked&&!choiceKey(r))t+=row([1,2,3,4,5].map(l=>B(['初读','术语','条件','骨架','独立'][l-1],"level="+l+";lockedKeys=null;legacyDraft=false;answer=[];persist();go('quiz')",level===l?'sel':'')).join(''))+'<p></p>'
 if(session.stage===1)t+=B('读完了，下一题','readStage()','primary')
+else if(stagePreview)t+=B('开始填空','startStageAnswer()','primary stageStart')
 else if(intro)t+=B('读完了，遮住关键词',"level=2;legacyDraft=false;lockedKeys=null;persist();go('quiz')",'primary')
 else if(!checked&&m!==3)t+=row(B(m===4?'展开原文':'核对答案','check()','primary')+(m===2||choiceKey(r)||session.stage>=4?'':B('给我提示',"hint=true;persist();go('quiz')")))+(hint&&m!==2?'<p>首字提示　'+(blanks.length?blanks:r.keys).map(k=>esc(k[0])+'…').join('　')+'</p>':'')
 if(checked){
