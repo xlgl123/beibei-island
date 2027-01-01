@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>背背岛 · BEBE ISLE</title>
-<link rel="preload" as="script" href="study.js?v=19"><style>
+<link rel="preload" as="script" href="study.js?v=20"><style>
 *{box-sizing:border-box}body{--ink:#502921;--bg:#fff7e6;--paper:#fffdf6;--accent:#ffadc1;--lite:#ffe3e6;--gold:#ffdc71;--sea:#77cbef;margin:0;background-color:var(--bg);background-image:linear-gradient(#aa714212 1px,transparent 1px),linear-gradient(90deg,#aa714212 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.65 "Microsoft YaHei",sans-serif}
 body.night{--ink:#24204b;--bg:#1b2050;--paper:#fff8eb;--accent:#b8a6ff;--lite:#e6dcff;--gold:#ffd752;--sea:#163997;--pic:var(--mapC2,none)}
 button,input,textarea,select{font:inherit;color:inherit;max-width:100%}button,select{cursor:pointer;font-weight:bold}button,input,select,textarea{padding:7px 13px;background:var(--paper);border:2px solid var(--ink);border-radius:7px}button{box-shadow:0 3px var(--ink);transition:transform .12s}button:hover{transform:translateY(-2px);background-color:var(--lite)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible,input:focus,textarea:focus{outline:3px solid #4195dc;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
@@ -45,13 +45,15 @@ body:is(:not(.night):not(.readyA2),.night:not(.readyC2)) .cat::before{content:"B
 <form class="box" id="login" method="post">
 <div class="cat" style="background-color:var(--lite)"></div><h1>背背岛</h1>
 <div>账号</div><input id="username" autocapitalize="none" spellcheck="false" aria-label="账号" autocomplete="username" minlength="2" maxlength="24" required placeholder="中文、英文、数字或下划线">
-<div>密码</div><input type="password" id="pass" aria-label="密码" autocomplete="current-password" minlength="10" maxlength="128" required placeholder="至少 10 位，请使用独立密码">
+<div id="passLabel">密码</div><input type="password" id="pass" aria-label="密码" autocomplete="current-password" minlength="10" maxlength="128" required placeholder="至少 10 位，请使用独立密码">
 <div hidden id="invitation">一次性邀请码<input id="code" autocapitalize="none" spellcheck="false" autocomplete="off" aria-label="邀请码"></div>
+<div hidden id="resetFields"><label>重复新密码<input type="password" autocomplete="new-password" id="repeatPass" maxlength="128"></label><label>一次性找回码<input id="rescueKey" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128"></label><small>需要之前在设置中保存的找回码。没有找回码时，请先检查密码管理器。邀请码无法用于重置密码。</small></div>
 <div id="problem" role="status"></div><button class="primary" id="submit">登录</button>
-<button type="button" id="swap" class="flat" onclick="gate(!joined)">首次登岛，用邀请码注册</button>
+<button type="button" id="swap" class="flat" onclick="gate(!joined&&!resetting)">首次登岛，用邀请码注册</button>
+<button type="button" id="resetLink" class="flat" onclick="gate(false,true)">忘记密码</button>
 <small>邀请内测 · 学习记录和笔记会同步到服务器。请勿填写敏感信息。未同步进度会在本机加密暂存，关页前请确认已同步。</small>
 </form>
-<script src="cloud.js?v=19"></script>
+<script src="cloud.js?v=20"></script>
 <style>
 .ornament{position:absolute;left:4%;bottom:8%;width:17%;height:auto;filter:drop-shadow(1px 1px white)}
 .second{left:13%;bottom:13%}.third{left:22%}
@@ -150,4 +152,7 @@ input.blank{font-size:max(16px,1em);max-width:calc(100% - 10px)}
 .side .shelf small{font-size:.82em}
 @media(max-width:850px){.side .next{grid-column:1 / -1}.side .next br{display:none}.side .next b{display:inline;margin-left:8px}}
 .stageStart{display:block;width:100%;min-height:48px;margin:14px auto;font-size:1.1em}
+.tiles20{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));gap:10px;margin:18px 0}.tiles20>div,#day20{background:var(--lite);padding:12px;border-radius:10px;border:2px solid var(--ink);box-shadow:0 3px var(--ink)}.tiles20 b{display:block;font-size:1.28em}.calendar20{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 12px}.calendar20 button{padding:0;min-width:0;min-height:38px;font-size:14px;border:1px solid;border-radius:5px;box-shadow:0 2px currentColor;background:var(--paper);color:var(--ink)}.calendar20 .heat1{background:#ffebcb}.calendar20 .heat2{background:#ffca9b}.calendar20 .heat3{background:#ff9398}.calendar20 .heat4{background:#ac4259;color:white}.calendar20 button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}.radar20,.trend20{display:block;width:100%;height:auto;max-width:380px;margin:10px auto;shape-rendering:geometricPrecision}.trend20{max-width:650px}
+.panel20,.report20{overflow-wrap:anywhere}.panel20 :is(input,textarea),.report20 select{max-width:100%;min-width:0;font-size:16px}.panel20 :is(input,textarea){display:block;width:100%;margin:8px 0 16px}.panel20 summary{font-weight:bold;padding:8px 0;cursor:pointer}.panel20 .note20{white-space:pre-wrap}.panel20 [readonly]{font-family:monospace}.panel20 button{white-space:normal}.panel20 input[hidden]{display:none}.panel20 .card{max-width:100%}
+@media(max-width:500px){.tiles20{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles20>div{padding:8px}.tiles20 b{font-size:17px}.calendar20{gap:5px}.calendar20 button{font-size:13px}.panel20 .spread{flex-wrap:wrap}.report20 .grid{grid-template-columns:minmax(0,1fr)}}
 </style></body></html>

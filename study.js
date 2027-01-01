@@ -1,3 +1,208 @@
+// Keep new per-course counters independent of the older daily totals.
+function logOutcome(day,r,pass,assisted){
+ const d=(day.detail??={})[r.i]??={n:0,ok:0,lost:0,solo:0}
+ d.n++
+ if(pass)d.ok++
+ const x=get(r)
+ if(!pass&&x.lastSolo){d.lost++;x.lastLapse=today()}
+ if(!assisted||!pass)x.lastSolo=pass&&!assisted
+ if(pass&&!assisted)d.solo++
+}
+function logTime(day,i){
+ if(!courses[i])return
+ const times=day.bySeconds??={}
+ times[i]=(times[i]||0)+10
+}
+let graphRange=28,graphSubject=-1
+const graphNum=x=>Number.isSafeInteger(x)&&x>=0?x:0
+const graphRate=(x,n)=>n?Math.round(x*100/n)+'%':'—'
+const graphTime=s=>s>=3600?Math.floor(s/3600)+'时'+Math.floor(s%3600/60)+'分':s>=60?Math.floor(s/60)+'分'+(s%60?s%60+'秒':''):s+'秒'
+function graphRows(n,i){
+ const date=new Date(),rows=[]
+ for(let j=0;j<n;j++,date.setDate(date.getDate()-1)){
+  const day=date.toLocaleDateString('sv-SE'),h=st.history?.[day]||{},parts=h.detail||{},part=i<0?h:parts[i]||{}
+  const sum=k=>(i<0?Object.values(parts):[part]).reduce((a,b)=>a+graphNum(b?.[k]),0)
+  rows.unshift({day,count:graphNum(i<0?st.days[day]:h.byCourse?.[i]),seconds:graphNum(i<0?h.seconds:h.bySeconds?.[i]),n:graphNum(part.n),ok:graphNum(part.ok),lost:sum('lost'),solo:sum('solo'),tracked:sum('n')})
+ }
+ return rows
+}
+function graphSum(rows){
+ return rows.reduce((a,r)=>{for(let k of ['count','seconds','n','ok','lost','solo','tracked'])a[k]=(a[k]||0)+r[k];return a},{})
+}
+function graphTrend(data){
+ let lines='',dots='',prev=''
+ data.forEach(({n,ok},i)=>{
+  if(!n){prev='';return}
+  const x=10+i*260/(data.length-1),y=83-74*Math.min(1,ok/n)
+  lines+=(prev?'L':'M')+x+' '+y+' ';prev='yes'
+  dots+='<circle cx="'+x+'" cy="'+y+'" r="3.5" fill="var(--accent)" stroke="currentColor"/>'
+ })
+ return '<svg class="trend20" viewBox="0 0 280 94" aria-label="每日自评通过率，范围 0 到 100%" role="img"><path d="M10 9H270M10 46H270M10 83H270" stroke="currentColor" opacity=".25" stroke-dasharray="3 3"/><path d="'+lines+'" stroke="currentColor" fill="none" stroke-width="1.7"/>'+dots+'</svg>'
+}
+function graphRadar(values){
+ const xy=(i,v)=>[120+Math.sin(i*Math.PI*.4)*69*v,94-Math.cos(i*Math.PI*.4)*69*v]
+ const shape=scale=>values.map((v,i)=>xy(i,scale??v).join(',')).join(' ')
+ return '<svg class="radar20" viewBox="0 0 240 184" role="img" aria-label="各科掌握比例，详见下方">'+[.25,.5,.75,1].map(n=>'<polygon points="'+shape(n)+'" fill="none" stroke="currentColor" opacity=".3"/>').join('')+
+ values.map((v,i)=>{const [x,y]=xy(i,1),[a,b]=xy(i,1.23);return '<path d="M120 94L'+x+' '+y+'" stroke="currentColor" opacity=".18"/><text x="'+a+'" y="'+(b+5)+'" font-size="11" text-anchor="middle" fill="currentColor">'+esc(courses[i].key)+'</text>'}).join('')+
+ '<polygon points="'+shape()+'" fill="var(--accent)" fill-opacity=".64" stroke="currentColor" stroke-width="1.6"/>'+values.map((v,i)=>{let [x,y]=xy(i,v);return '<circle cx="'+x+'" cy="'+y+'" r="3" fill="currentColor"/>'}).join('')+'</svg>'
+}
+function graphPick(day){
+ for(let b of page.querySelectorAll('[data-date]'))b.setAttribute('aria-pressed',String(b.dataset.date===day))
+ const d=graphRows(graphRange,graphSubject).find(x=>x.day===day)
+ if(d)$('#day20').innerHTML='<b>'+day.slice(5)+'　练习 '+d.count+' 次</b> · '+graphTime(d.seconds)+'<br>自评通过 '+(d.n?d.ok+' / '+d.n:'—')+' · 再次遗忘 '+(d.tracked?d.lost:'—')+' 次'
+}
+function graphSwitch(n,i){
+ graphRange=n;graphSubject=i
+ go('insights')
+}
+function insightsPage(){
+ const n=graphRange,i=graphSubject,data=graphRows(n*2,i),recent=data.slice(n),total=graphSum(recent),prior=graphSum(data.slice(0,n))
+ const latest=recent.at(-1),yesterday=recent.at(-2),delta=latest.count-yesterday.count
+ const list=i<0?all:courses[i].rows
+ const marks=new Set()
+ for(const p of Object.values(st.paths||{}))for(const [id,m] of Object.entries(p.marks||{}))if(m[4]===3)marks.add(id)
+ const learned=r=>mastered(r)||marks.has(r.id)
+ const values=courses.map(c=>c.rows.filter(learned).length/c.rows.length)
+ const tile=(title,v)=>'<div><small>'+title+'</small><b>'+v+'</b></div>'
+ const controls=row([7,28].map(v=>B('近 '+v+' 天','graphSwitch('+v+','+i+')',v===n?'sel':'')).join('')+'<select aria-label="统计科目" onchange="graphSwitch(graphRange,+this.value)">'+['全部科目',...courses.map(c=>c.key)].map((k,j)=>'<option value="'+(j-1)+'" '+(i===j-1?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select>')
+ const calendar=recent.map(d=>B(d.day.slice(-2),"graphPick('"+d.day+"')",'heat'+(d.count>=30?4:d.count>=15?3:d.count>=5?2:d.count?1:0),'data-date="'+d.day+'" aria-label="'+d.day+' 练习 '+d.count+' 次" aria-pressed="'+(d.day===latest.day)+'"')).join('')
+ const weak=new Map()
+ for(let r of list)if(stat(r).wrong){
+  let key=courses[r.i].key+' · '+r.chapter
+  if(!weak.has(key))weak.set(key,[])
+  weak.get(key).push(r)
+ }
+ let lapses=list.filter(r=>stat(r).lastLapse>=recent[0].day&&stat(r).lastLapse<=latest.day&&stat(r).wrong)
+ const practice=(t,rs,group='chapter')=>B(esc(t)+' · '+rs.length+' 题',"begin('"+rs.map(r=>r.id).join(',')+"'.split(',').map(id=>db[id]),5,'review:insight:"+group+':'+i+':'+rs[0].id+"')",'card')
+ return '<div class="report20">'+box(spread(heading('学习足迹'),B('今日计划',"go('stats')"))+controls+
+ '<div class="tiles20">'+tile('区间练习',total.count+' 次')+tile('活跃时长',graphTime(total.seconds))+tile('自评通过',graphRate(total.ok,total.n))+tile('练习天数',recent.filter(d=>d.count).length+' 天')+'</div>'+
+ '今天 '+latest.count+' 次，较昨天 '+(delta>0?'多 '+delta+' 次':delta<0?'少 '+(-delta)+' 次':'持平')+'。上个 '+n+' 天练习 '+prior.count+' 次，自评通过 '+graphRate(prior.ok,prior.n)+'。')+
+ box(heading('练习日历')+spread(recent[0].day.slice(5)+' 至 '+latest.day.slice(5),'<small>点日期看当天</small>')+'<div class="calendar20">'+calendar+'</div><small>颜色由浅到深　0 · 1 · 5 · 15 · 30 次以上</small><p id="day20" aria-live="polite"><b>'+latest.day.slice(5)+'　练习 '+latest.count+' 次</b> · '+graphTime(latest.seconds)+'<br>自评通过 '+(latest.n?latest.ok+' / '+latest.n:'—')+' · 再次遗忘 '+(latest.tracked?latest.lost:'—')+' 次</p>'+
+ '<h2>自评通过率</h2>'+(total.n?graphTrend(recent)+spread(recent[0].day.slice(5),'0 – 100%',latest.day.slice(5)):'还没有评分记录。')+
+ '<p>通过 '+total.ok+' / '+total.n+' 次 · 无提示通过 '+(total.tracked?total.solo+' / '+total.tracked:'—')+'</p><small>初读不计通过率，模拟卷单列。缺少评分的日期断开显示。分科计时、分科通过率、无提示通过和遗忘从本次更新起记录，旧记录未统计的时长和次数按 0 显示。</small>')+
+ box(heading('五科掌握图')+'<small>当前累计 · 自由练习满级或任一范围第五关独立通过，同题只算一次。待复习错题另列。</small>'+graphRadar(values)+
+ grid(courses.map((c,j)=>{
+ let rs=c.rows,t=graphSum(graphRows(n,j)),paper=st.paperHistory?.[j]?.[0]
+ return B('<b>'+esc(c.key)+'　'+graphRate(rs.filter(learned).length,rs.length)+'</b>'+bar(rs.filter(learned).length,rs.length)+'自由满级 '+rs.filter(mastered).length+' · 第五关独立 '+rs.filter(r=>marks.has(r.id)).length+'<small>未答 '+rs.filter(r=>!answered(r)).length+' · 到期 '+rs.filter(due).length+' · 错题 '+rs.filter(r=>stat(r).wrong).length+'</small><small>近 '+n+' 天 '+t.count+' 次 · '+graphTime(t.seconds)+'</small>'+(paper?'<small>最近模拟卷 '+graphNum(paper.ok)+' / '+graphNum(paper.total)+'</small>':''),'openCourse('+j+')','card')
+ }).join('')))+
+ box(heading('回头再练')+'<p>近 '+n+' 天，曾无提示通过、后来又答错 '+(total.tracked?total.lost:'—')+' 次。</p>'+(lapses.length?practice('仍需巩固',lapses,'lapse'+n):'目前没有这类待练题。')+'<h2>薄弱章节</h2><small>按当前错题数排列，点章节开始复习。</small>'+grid([...weak].sort((a,b)=>b[1].length-a[1].length).slice(0,6).map(([k,rs])=>practice(k,rs)).join('')||'暂无错题'))+'</div>'
+}
+
+// Public shell only. All privileges and question contents come from authenticated API requests.
+let adminTab=0,adminQ='',adminFilter='open',adminEpoch=0,securityBusy=false
+const accountError=e=>({400:'请检查输入。新密码至少 10 位，且须与原密码不同。',401:'登录已过期，请先导出未同步记录，再重新登录。',403:'当前密码、认领码或权限不正确。',404:'未找到记录，请刷新。',409:'记录已更新或已失效，请重新加载。',422:'原文须保留全部挖空词。请核对下方词表。',429:'尝试太多，五分钟后再试。'})[e]||'暂时无法确认结果，请检查网络并刷新。'
+function remotePanel(path,render){
+ const version=++adminEpoch,where=route
+ Promise.resolve().then(()=>api(path)).then(data=>{
+  if(version===adminEpoch&&route===where&&$('#remote20'))$('#remote20').innerHTML=render(data)
+ }).catch(e=>{
+  if(version===adminEpoch&&route===where&&$('#remote20'))$('#remote20').innerHTML=box(accountError(e)+B('重新加载','go(route)'))
+ })
+ return '<div id="remote20" class="panel20" aria-live="polite">正在读取…</div>'
+}
+function secretField(label,name,auto='current-password'){
+ return '<label>'+label+'<input name="'+name+'" type="password" required maxlength="128" autocomplete="'+auto+'" '+(auto==='new-password'?'minlength="10"':'')+'></label>'
+}
+function securityForm(action,title,note,extra=''){
+ return box('<details><summary>'+title+'</summary><p>'+note+'</p><form method="post" onsubmit="event.preventDefault();securitySubmit(this,\''+action+'\')"><input hidden name="username" autocomplete="username" value="'+esc(account)+'">'+secretField('当前密码','pwd')+extra+'<button class="primary">'+title+'</button><p role="status"></p></form></details>')
+}
+function revealSecret(code,title){
+ return '<h2>'+esc(title)+'</h2>仅显示这一次，请立即保存。<input readonly aria-label="一次性代码" spellcheck="false" value="'+esc(code)+'">'+B('复制','copySecret(this)','flat','type="button"')+B('已保存，关闭','go(route)','flat','type="button"')
+}
+async function copySecret(btn){
+ const field=btn.previousElementSibling
+ try{await navigator.clipboard.writeText(field.value);say('已复制，请妥善保管')}catch{field.select();say('请长按复制')}
+}
+function securityPage(){
+ return box(spread(heading('账号安全'),B('返回设置',"go('set')"))+'当前账号　'+esc(account))+
+ remotePanel('account',a=>
+ (a.admin?box(spread('<b>岛主管理员</b>',B('进入岛务管理',"adminOpen(0)",'primary'))):'')+
+ box('<h2>登录与找回</h2><p>有效登录 '+a.sessions+' 个，含当前登录。登录有效期为 24 小时。</p><b>'+(a.recovery?'已设置找回码':'未设置找回码，请先生成并单独保存。')+'</b><p>找回码可以重置密码，请勿发给别人。修改或重置密码后须重新生成。</p>')+
+ securityForm('recovery',a.recovery?'更换找回码':'生成找回码','生成后，之前的找回码立即失效。忘记密码时可在登录页使用。')+
+ securityForm('password','修改密码','先确认所有设备均已同步。修改后所有设备会退出，旧密码加密的本机草稿无法自动恢复。已同步记录保留。',secretField('新密码 · 至少 10 位','newPwd','new-password')+secretField('重复新密码','repeat','new-password'))+
+ securityForm('revoke','退出其他设备','保留本次登录。其他设备的未同步内容请先保存。')+
+ (a.claim?securityForm('claim','认领管理员','仅限部署人。认领后管理员永久绑定到当前账号，请仔细核对。',secretField('部署时保存的认领码','code','off')):''))
+}
+async function securitySubmit(form,action){
+ if(securityBusy)return
+ const data=Object.fromEntries(new FormData(form)),out=form.querySelector('[role=status]')
+ if(action==='password'){
+  if(data.newPwd!==data.repeat){out.textContent='两次新密码不一致';return}
+  if(pending||blocked||busy||recovered.length){out.textContent='请先同步并处理本机待恢复的草稿。';return}
+ }
+ if(action==='claim'&&!confirm('确认把管理员绑定给 '+account+'？仅能认领一次。'))return
+ if(action!=='claim'&&!confirm('确认'+form.querySelector('button').textContent+'？'))return
+ securityBusy=true
+ form.querySelector('button').disabled=true
+ out.textContent='正在处理…'
+ const lock=action==='password'
+ if(lock)document.body.inert=true
+ try{
+  const result=await api('account/'+action,'POST',data)
+  form.reset()
+  if(lock){alert('密码已修改，请重新登录并生成新找回码。');location.reload();return}
+  if(!form.isConnected){say(action==='recovery'?'请重新生成并保存找回码':'已完成');return}
+  if(action==='recovery'){const panel=form.closest('details');panel.querySelector('summary').textContent='已生成找回码';form.outerHTML='<div>'+revealSecret(result.code,'我的找回码')+'</div>';panel.open=true;return}
+  go('security');say(action==='claim'?'已绑定当前账号':'其他登录已退出')
+ }catch(e){out.textContent=accountError(e)}
+ finally{securityBusy=false;if(lock)document.body.inert=false;const btn=form.querySelector('button');if(btn)btn.disabled=false}
+}
+function adminOpen(i,id=''){
+ adminTab=i;adminQ=id;go('admin')
+}
+const stamp20=t=>new Date(t*1000).toLocaleString('zh-CN',{hour12:false})
+function adminPage(){
+ const tabs=['运行概览','邀请码','纠错箱','题库校订']
+ const base=box(spread(heading('岛务管理'),B('账号安全',"go('security')"))+row(tabs.map((t,i)=>B(t,'adminOpen('+i+')',i===adminTab?'sel':'')).join('')))
+ if(adminTab===1)return base+remotePanel('admin/invites',d=>box('<h2>一次性邀请码</h2><p>每枚只能注册一个账号。注册后自动从列表移除。撤销不会影响已经注册的岛民。</p>'+B('生成一枚','invite20(this,0)','primary')+'<div id="invite20"></div>')+box('<h2>待使用 · '+d.items.length+'</h2>'+d.items.map(x=>spread('<p>#'+x.id+'　'+(x.created?stamp20(x.created):'早期发放')+'</p>',B('撤销','invite20(this,'+x.id+')'))).join('')))
+ if(adminTab===2)return base+remotePanel('admin/reports',renderInbox)
+ if(adminTab===3){
+  if(!db[adminQ])adminQ=all[0].id
+  return base+remotePanel('admin/question/'+adminQ,renderEdit)
+ }
+ return base+remotePanel('admin/overview',d=>box(spread('<b>服务可用 · '+stamp20(d.now)+'</b>',B('刷新',"go('admin')"))+
+ '<div class="tiles20">'+[['岛民账号',d.users],['有效登录',d.sessions],['可用邀请',d.available],['待处理',d.pending],['题卡总数',d.cards],['已校订',d.edited]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>主数据库 '+d.dbKB+' KB · 当前服务进程运行 '+graphTime(d.uptime)+'<p>有效登录含未到期的会话，不代表实时在线人数。这里不展示其他人的学习记录、笔记或密码。</p>'))
+}
+async function invite20(btn,id){
+ if(id&&!confirm('撤销邀请码 #'+id+'？'))return
+ btn.disabled=true
+ try{
+  const d=await api('admin/invites','POST',{action:id?'revoke':'create',id})
+  if(!btn.isConnected){say(id?'已撤销':'邀请码已生成，请在列表撤销未保存的代码 #'+d.id);return}
+  if(id){go('admin');say('已撤销');return}
+  $('#invite20').innerHTML=revealSecret(d.code,'邀请码 #'+d.id)
+  page.querySelectorAll('#remote20 button').forEach(b=>{if(!b.closest('#invite20'))b.disabled=true})
+ }catch(e){say(accountError(e));btn.disabled=false}
+}
+const reportKinds={open:'待处理',hold:'待核对',done:'已处理'}
+function renderInbox(d){
+ const items=d.items.filter(x=>x.status===adminFilter)
+ return box(row(Object.entries(reportKinds).map(([k,v])=>B(v+' '+d.items.filter(x=>x.status===k).length,"adminFilter='"+k+"';go('admin')",adminFilter===k?'sel':'')).join('')))+
+ (items.map(x=>box('<small>#'+x.id+' · '+stamp20(x.created)+'</small><h2>'+esc(x.kind)+'</h2><b>'+esc(db[x.q]?.q)+'</b><p class="note20">'+esc(x.note||'无附言')+'</p>'+row((db[x.q]?B('打开题卡',"adminOpen(3,'"+db[x.q].id+"')",'primary'):'')+Object.keys(reportKinds).filter(k=>k!==x.status).map(k=>B('转为'+reportKinds[k],"moveReport(this,"+x.id+",'"+k+"')")).join('')))).join('')||box('这个分组暂时没有反馈。'))
+}
+async function moveReport(btn,id,status){
+ btn.disabled=true
+ try{await api('admin/reports','POST',{id,status});if(btn.isConnected)go('admin')}
+ catch(e){btn.disabled=false;say(accountError(e))}
+}
+function matchCards(s){
+ return all.filter(r=>!s||[r.id,courses[r.i].key,r.chapter,r.q,r.a].some(x=>x.includes(s.trim()))).slice(0,30).map(r=>B(esc(courses[r.i].key+' · '+r.id+'　'+r.q),"adminOpen(3,'"+r.id+"')",'card')).join('')||'未找到题卡'
+}
+function renderEdit(d){
+ const r=db[adminQ]
+ return box('<details><summary>搜索其他题卡</summary><input type="search" aria-label="搜索题卡" placeholder="科目、题号或原文，显示前 30 条" oninput="document.getElementById(\'matches20\').innerHTML=matchCards(this.value)"><div id="matches20">'+matchCards('')+'</div></details>')+
+ box('<small>'+esc(courses[r.i].key+' · '+r.chapter+' · '+r.id)+' · 修订 '+d.rev+'</small><h2>题库校订</h2><details><summary>对照初始稿</summary><p>'+esc(d.sourceTitle)+'</p><p class="note20">'+esc(d.sourceAnswer)+'</p></details><label>题干<textarea id="title20" maxlength="1500" rows="3">'+esc(d.title)+'</textarea></label><label>完整原文<textarea id="answer20" maxlength="12000" rows="9">'+esc(d.answer)+'</textarea></label><p>须保留挖空词　'+esc(d.keys.join(' · '))+'</p><small>发布后所有人下次登录时看到新版。题号、旧记录和本次登录中的练习不变。处理完请回纠错箱更新状态。</small><p id="editMsg20" role="status"></p>'+
+ row(B('发布校订','editQuestion(this,'+d.rev+',false)','primary')+(d.edited?B('恢复初始稿','editQuestion(this,'+d.rev+',true)'):'')+B('回纠错箱','adminOpen(2)')))
+}
+async function editQuestion(btn,rev,restore){
+ if(!confirm(restore?'将这张题卡恢复到最初版本？':'确认发布给所有岛民？'))return
+ btn.disabled=true
+ try{
+  await api('admin/question/'+adminQ,'POST',{rev,action:restore?'restore':'save',title:$('#title20').value,answer:$('#answer20').value})
+  if(btn.isConnected){go('admin');say(restore?'已恢复初始稿':'已发布，下次登录生效')}
+ }catch(e){btn.disabled=false;if(btn.isConnected)$('#editMsg20').textContent=accountError(e)}
+}
+
 // Preserve the private bank and any blanks locked by an older session.
 // New blanks must not start or end inside another number.
 function wholeAt(text,i,word){
@@ -442,7 +647,7 @@ function dashboard(){
  for(const r of all){let k=courses[r.i].key+' · '+r.chapter;chapters.set(k,(chapters.get(k)||0)+(stat(r).wrong?1:0))}
  let weak=[...chapters].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5)
  let top=all.filter(r=>stat(r).errors).sort((a,b)=>stat(b).errors-stat(a).errors).slice(0,5)
- return box(spread(heading('今日计划'),B('章节查漏','gapOpen(Math.max(0,courses.indexOf(nearestExam())))'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>'+status+' 分科次数从本版开始记录，旧记录仍计入总数。</small>'+grid(plan))+
+ return box(spread(heading('今日计划'),B('学习足迹与图表',"go('insights')",'primary'),B('章节查漏','gapOpen(Math.max(0,courses.indexOf(nearestExam())))'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>'+status+' 分科次数从本版开始记录，旧记录仍计入总数。</small>'+grid(plan))+
  box(heading('学习记录')+'近 28 天 · 每格为练习次数<div class="calendar">'+timeline+'</div><p>近七天自评通过率（从更新日起统计）</p>'+days.slice(-7).map(day=>day.slice(-5)+' '+rate(day)).join('　')+'<p>今日有效学习 '+Math.floor((history[today()]?.seconds||0)/60)+' 分钟 · 仅计活跃答题页</p>'+
  grid(courses.map((c,i)=>B('<b>'+c.key+'</b>'+tally(c.rows)+'<small>剩余未练 '+c.rows.filter(r=>!practiced(r)).length+'</small>','openCourse('+i+')','card')).join('')))+
  box(heading('易错章节')+(weak.map(([k,n])=>esc(k)+' · '+n+' 道待复习').join('<br>')||'暂时没有待复习错题。')+'<hr><h2>历史易错题</h2>'+top.map(r=>B(esc(r.q)+' · '+stat(r).errors+' 次',"begin([db['"+r.id+"']],0,'single:"+r.id+"')",'card')).join(''))
@@ -455,7 +660,7 @@ let activity=Date.now()
 for(let event of ['pointerdown','keydown','scroll'])window.addEventListener(event,()=>activity=Date.now(),{passive:true})
 setInterval(()=>{
  if(!document.hidden&&(['quiz','sheet'].includes(route)||route==='paper'&&!paperNow()?.done)&&Date.now()-activity<60000){
-  let d=diary();d.seconds+=10
+  let d=diary();d.seconds+=10;logTime(d,route==='quiz'?current()?.i:subject)
   if(d.seconds%60===0)save()
  }
 },10000)
@@ -478,7 +683,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',quizFocus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,stats:dashboard,list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,insights:insightsPage,stats:dashboard,security:()=>securityPage(),admin:()=>adminPage(),list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function ornament(p){
 if(p<.1)return ''
@@ -977,7 +1182,7 @@ if(!checked)return;checked=false
 let r=current(),x=get(r),pass=g>=2
 if(session.m===3&&options[answer[0]]!==r){pass=false;g=0}
 if(!sheetMode&&session.strict&&session.m!==4&&session.m!==3&&pass&&(blanks.length?blanks.some((k,i)=>norm(k)!==norm(answer[i])):norm(answer[1])!==norm(r.a))){pass=false;g=1;say('逐字核对有差异，已标记待练')}
-planProgress(r.i);let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++
+planProgress(r.i);let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++;logOutcome(dayStats,r,pass,hint)
 if(!sheetMode&&[0,1,5].includes(session.m)&&blanks.length)rememberTerms(r,x,blanks,answer,session.strict)
 let now=Date.now(),first=!x.count&&!x.stageTries,earned=0
 if(!pass){if(session.cards)(session.missed??=[]).push(r.id);x.wrong=true;x.errors=(x.errors||0)+1;x.old= session.m===3?options[answer[0]]?.a:(session.m===2?answer.slice(0,2):answer).join(' / ')||'口头回忆';if(!session.stage&&!session.sprint&&!session.cards&&!session.gap&&session.topic==null&&g===0&&session.ids.filter(id=>id===r.id).length<3)session.ids.splice(session.pos+4,0,r.id)}
@@ -1133,7 +1338,7 @@ return petRoom()+box(heading('贝壳商店')+'<div id="fitting" class="tint" hid
 }).join('')))+medals()}
 function buy(i){if(i&&!st.bag.includes(i)){if(st.coins<i*20)return say('贝壳还不够');if(!confirm('花 '+i*20+' 个贝壳兑换「'+colors[i]+'」？可随时退回。'))return;st.coins-=i*20;st.bag.push(i)}st.style=i;save();go('shop')}
 function settings(){
-return box(heading('小岛设置')+'<p>日间 06:00–18:00，其他时间为夜景。</p>'+row(['自动','日间','夜景'].map((s,i)=>B(s,'st.theme='+i+';save();go(\'set\')',st.theme===i?'sel':'')).join(''))+'<p></p><label>昵称 <input maxlength=12 value="'+esc(st.name)+'" onchange="st.name=this.value;save()"></label><label>每日目标 <input type=number min=1 max=999 value="'+st.goal+'" onchange="st.goal=Math.max(1,Math.min(999,Math.round(+this.value)));save()"></label><p>陪读岛民</p>'+row(pets.map((p,i)=>B(petArt(i)+p,'st.pet='+i+';save();go(\'set\')',st.pet===i?'sel':'')).join(''))+'<p></p><label>字号 <input type=range min=15 max=26 value="'+(st.size||19)+'" oninput="st.size=+this.value;theme();save()"></label><label>行距 <input type=range min=1.5 max=2.6 step=.1 value="'+(st.line||2)+'" oninput="st.line=+this.value;theme();save()"></label><div class="text">阅读预览　从证明的终点倒推起点。</div><label><input type=checkbox '+(st.quiet?'checked':'')+' onchange="st.quiet=this.checked;save()">关闭鼓励语</label><label><input type=checkbox '+(st.still?'checked':'')+' onchange="st.still=this.checked;theme();save()">关闭动效</label>')+box(heading('学习记录')+'<p>自动同步到当前账号。点击顶部同步状态可检查云端进度。导入会替换本账号的进度。</p>'+row(B('导出记录','backup()','primary')+B('导入记录', "document.getElementById('importer').click()")+'<input hidden id=importer type=file accept=".json" onchange="restore(this.files[0])">')+'<p></p>累计练习 '+Object.values(st.days).reduce((a,b)=>a+b,0)+' 次，学习 '+Object.keys(st.days).length+' 天。')+box(heading('关于题库')+'依据五科课程整理稿制作。易混辨析采用同章或同科原文配对。练习以自评为准，内容未独立核对现行法条。')}
+return (typeof securityPage==='function'?box(spread(heading('账号与权限'),B('账号安全与管理',"go('security')",'primary'))+'修改密码、找回码、登录设备与岛务管理。'):'')+box(heading('小岛设置')+'<p>日间 06:00–18:00，其他时间为夜景。</p>'+row(['自动','日间','夜景'].map((s,i)=>B(s,'st.theme='+i+';save();go(\'set\')',st.theme===i?'sel':'')).join(''))+'<p></p><label>昵称 <input maxlength=12 value="'+esc(st.name)+'" onchange="st.name=this.value;save()"></label><label>每日目标 <input type=number min=1 max=999 value="'+st.goal+'" onchange="st.goal=Math.max(1,Math.min(999,Math.round(+this.value)));save()"></label><p>陪读岛民</p>'+row(pets.map((p,i)=>B(petArt(i)+p,'st.pet='+i+';save();go(\'set\')',st.pet===i?'sel':'')).join(''))+'<p></p><label>字号 <input type=range min=15 max=26 value="'+(st.size||19)+'" oninput="st.size=+this.value;theme();save()"></label><label>行距 <input type=range min=1.5 max=2.6 step=.1 value="'+(st.line||2)+'" oninput="st.line=+this.value;theme();save()"></label><div class="text">阅读预览　从证明的终点倒推起点。</div><label><input type=checkbox '+(st.quiet?'checked':'')+' onchange="st.quiet=this.checked;save()">关闭鼓励语</label><label><input type=checkbox '+(st.still?'checked':'')+' onchange="st.still=this.checked;theme();save()">关闭动效</label>')+box(heading('学习记录')+'<p>自动同步到当前账号。点击顶部同步状态可检查云端进度。导入会替换本账号的进度。</p>'+row(B('导出记录','backup()','primary')+B('导入记录', "document.getElementById('importer').click()")+'<input hidden id=importer type=file accept=".json" onchange="restore(this.files[0])">')+'<p></p>累计练习 '+Object.values(st.days).reduce((a,b)=>a+b,0)+' 次，学习 '+Object.keys(st.days).length+' 天。')+box(heading('关于题库')+'依据五科课程整理稿制作。易混辨析采用同章或同科原文配对。练习以自评为准，内容未独立核对现行法条。')}
 function backup(record=st,label='背背岛记录'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));a.download=label+'-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 async function restore(file){if(!file)return;try{
 let x=JSON.parse(await file.text());if(['line','size','theme','style','pet'].some(k=>x[k]!=null&&!Number.isFinite(x[k]))||x.last&&(!Number.isInteger(x.last.ok)||!Array.isArray(x.last.ids)||x.last.m<0||x.last.m>5||x.last.draft&&(!Number.isInteger(x.last.draft.level)||!Array.isArray(x.last.draft.answer)))||x.version!==1||!x.log||!x.days||!Array.isArray(x.bag)||!Number.isInteger(x.goal)||!Number.isInteger(x.coins)||Object.values(x.days).some(v=>!Number.isInteger(v))||Object.entries(x.log).some(([k,s])=>!Object.hasOwn(db,k)||!s||typeof s!=='object'||['lv','errors','count'].some(f=>s[f]!=null&&!Number.isInteger(s[f])))||x.last&&(!Number.isInteger(x.last.pos)||!Number.isInteger(x.last.m)||!x.last.ids[x.last.pos]||!x.last.ids.every(k=>Object.hasOwn(db,k))))throw Error()

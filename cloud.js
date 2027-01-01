@@ -14,24 +14,39 @@ async function api(path,method='GET',value){
   if(response.status!==204)return await response.json()
  }finally{if(timeout)clearTimeout(timeout)}
 }
-function gate(create){
+let resetting=false
+function gate(create,reset=false){
+ resetting=reset
+ el('resetFields').hidden=!reset
+ el('rescueKey').required=el('repeatPass').required=reset
+ el('passLabel').textContent=reset?'新密码':'密码'
+ el('resetLink').hidden=reset||create
+ el('rescueKey').value=el('repeatPass').value=el('pass').value=el('code').value=''
  joined=create
  el('invitation').hidden=!create
  el('code').required=create
- el('pass').autocomplete=create?'new-password':'current-password'
- el('submit').textContent=create?'注册并登岛':'登录'
- el('swap').textContent=create?'已有账号，返回登录':'首次登岛，用邀请码注册'
+ el('pass').autocomplete=create||reset?'new-password':'current-password'
+ el('submit').textContent=reset?'重置密码':create?'注册并登岛':'登录'
+ el('swap').textContent=reset?'返回登录':create?'已有账号，返回登录':'首次登岛，用邀请码注册'
  el('problem').textContent=''
 }
 el('login').onsubmit=async e=>{
  e.preventDefault()
  if(el('submit').disabled)return
- el('submit').disabled=el('swap').disabled=true
- el('problem').textContent='正在登岛…'
+ el('resetLink').disabled=el('submit').disabled=el('swap').disabled=true
+ el('problem').textContent=resetting?'正在重置密码…':'正在登岛…'
  let unlocking
  try{
   if(!token){
    const password=el('pass').value
+   if(resetting){
+    try{
+    if(password!==el('repeatPass').value){el('problem').textContent='两次新密码不一致';return}
+    if(!confirm('重置会退出所有设备，并使旧密码加密的未同步草稿无法自动恢复。已同步进度保留。继续吗？')){el('problem').textContent='已取消重置';return}
+    await api('recover','POST',{name:el('username').value.trim(),code:el('rescueKey').value.trim(),newPwd:password})
+    gate(false);el('problem').textContent='已重置，请用新密码登录并重新生成找回码。';return
+    }finally{el('resetLink').disabled=el('submit').disabled=el('swap').disabled=false}
+   }
    let data=await api(joined?'join':'login','POST',{name:el('username').value.trim(),pwd:password,invite:el('code').value.trim()})
    token=data.token;account=data.name
    unlocking=unlockDrafts(password);el('pass').value='';el('code').value=''
@@ -42,15 +57,15 @@ el('login').onsubmit=async e=>{
   courses=bank;revision=snapshot.rev;initial=snapshot.state
   try{await findDrafts()}catch{vault=null}
   let script=document.createElement('script')
-  script.src='study.js?v=19'
+  script.src='study.js?v=20'
   script.onerror=()=>{el('problem').textContent='加载失败，请重试';el('submit').disabled=false}
   script.onload=()=>{el('login')?.remove();el('identity').hidden=false;el('who').textContent=account;syncLabel(vault?'已同步':'已同步 · 无本机暂存');showRecovery()}
   document.body.append(script)
  }catch(err){
   await unlocking
   if(err===401){token='';el('username').disabled=false;el('pass').required=true;gate(false)}
-  el('problem').textContent=({400:'请检查账号格式和密码长度',401:'账号或密码不正确',403:'邀请码无效或已使用',409:'这个账号已有人使用',429:'尝试过多，五分钟后再试'})[err]||'暂时连不上小岛，请稍后重试'
-  el('submit').disabled=false;el('swap').disabled=!!token
+  el('problem').textContent=({400:'请检查账号格式和密码长度',401:'账号或密码不正确',403:resetting?'账号或找回码无效，找回码只能使用一次':'邀请码无效或已使用',409:'这个账号已有人使用',429:'尝试过多，五分钟后再试'})[err]||'暂时连不上小岛，请稍后重试'
+  el('submit').disabled=false;el('resetLink').disabled=el('swap').disabled=!!token
  }
 }
 // One encrypted, unacknowledged snapshot per tab. No login token in storage.
