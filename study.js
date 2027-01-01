@@ -1,3 +1,336 @@
+// Original sprites on an integer grid. Shared palette for the room, outfits and album.
+const cocoa='#542e40',paperGold='#fff3cc',rose21='#ff839d',mint21='#70cfaa',honey21='#ffbd49',plum21='#8166b2'
+function px(x,y,w,h,c=cocoa){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>'}
+function rim(x,y,w,h,c){
+ return px(x+1,y,w-2,h)+px(x,y+1,w,h-2)+px(x+1,y+1,w-2,h-2,c)
+}
+function cluster21(x,y,art,cls=''){return '<g transform="translate('+x+' '+y+')"><g class="'+cls+'">'+art+'</g></g>'}
+function sprite(w,h,art,cls=''){
+ return '<svg class="sprite21 '+cls+'" viewBox="0 0 '+w+' '+h+'" aria-hidden="true">'+art+'</svg>'
+}
+const seq21=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+function glint(x,y,c=paperGold){return px(x,y-2,1,5,c)+px(x-2,y,5,1,c)}
+function blossom(x,y,c=rose21){return rim(x-2,y-3,5,7,c)+rim(x-3,y-2,7,5,c)+px(x-1,y-2,3,5,c)+px(x-1,y-1,2,2,honey21)}
+function miniature(id){
+ const p=px,b=rim,g=paperGold,r=rose21,y=honey21,m=mint21,v=plum21,t='#c57951',w='#ffd598',s='#d54d6a'
+ switch(id){
+ case 'desk':return b(3,5,4,13,t)+b(33,5,4,13,t)+b(4,5,32,6,'#e99059')+b(24,6,10,5,w)+p(28,8,3,1)+b(0,1,40,6,'#f6ad66')+p(2,2,36,1,w)+p(1,5,38,1,t)+p(5,4,8,1,t)
+ case 'chair':return b(3,12,4,11,t)+b(14,12,4,11,t)+b(2,0,16,14,w)+b(4,2,12,8,'#ffa09a')+p(5,3,10,1,g)+b(0,11,21,5,'#df8859')+p(2,12,17,1,w)
+ case 'book':return b(0,1,15,6,v)+b(1,0,7,6,g)+b(7,0,7,6,g)+p(3,2,3,1,t)+p(9,2,3,1,t)+p(10,4,2,3,r)
+ case 'lamp':return b(4,13,10,4,r)+b(7,6,4,9,y)+b(3,3,12,8,s)+b(1,6,16,6,r)+p(4,4,10,6,r)+p(6,1,6,3,m)+p(8,0,2,3,'#44905d')+p(4,10,10,1,g)+[5,8,11].map((x,i)=>p(x,i===1?6:8,1,1,g)).join('')+p(5,5,2,1,g)
+ case 'bear':return b(0,1,6,6,t)+b(12,1,6,6,t)+b(1,4,16,11,'#e99a5c')+p(5,7,2,2)+p(11,7,2,2)+p(7,9,4,4,g)+p(8,9,2,2)+p(3,10,2,1,r)+p(13,10,2,1,r)
+ case 'tree':return b(10,9,4,14,t)+b(5,20,14,8,'#de7665')+b(4,18,16,5,w)+p(8,23,2,4,r)+b(2,7,20,9,'#629964')+b(5,1,13,12,'#ee6089')+[ [5,9],[17,10],[11,5],[11,12],[18,6] ].map(([x,z],i)=>blossom(x,z,i%2?'#ffc0c9':r)).join('')+p(7,14,3,1,g)
+ case 'rug':return b(4,1,36,14,'#df6883')+b(0,4,44,9,r)+p(5,3,34,10,r)+p(6,4,32,8,'#ffe2be')+p(17,8,10,3,r)+p(19,7,6,2,r)+seq21(4,i=>p(15+i*4,i===0||i===3?6:5,2,2,r))+p(1,8,3,1,g)+p(40,8,3,1,g)
+ case 'shelf':return b(1,1,27,35,w)+b(0,0,29,5,g)+seq21(3,j=>p(4,5+10*j,21,9,'#a95948')+p(3,14+10*j,23,1,g)+seq21(5,i=>{let h=6+(i+j)%3;return b(5+i*4,14+j*10-h,4,h,[m,r,y,v,g][(j+i)%5])+p(6+i*4,12+j*10,2,1,g)}))
+ case 'stars':return b(0,0,36,26,g)+b(2,2,32,21,'#464279')+p(3,13,30,9,'#785fb0')+p(7,6,6,6,y)+p(9,5,5,5,'#464279')+glint(23,8)+glint(29,15,y)+glint(11,17)+p(17,2,2,21,g)+p(2,12,32,2,g)+p(0,23,36,2,w)
+ case 'tea':return cluster21(3,0,p(0,1,1,3,g)+p(1,0,1,2,g)+p(4,2,1,3,g),'steam21')+b(8,6,5,5,y)+b(1,5,9,8,g)+p(2,6,7,2,t)+p(4,9,3,2,r)+p(0,12,12,1)
+ case 'glasses':return b(0,0,7,6,'#b5ecf1')+b(9,0,7,6,'#b5ecf1')+p(7,2,2,1)+p(1,1,2,1,'white')+p(10,1,2,1,'white')
+ case 'scarf':return b(10,3,5,6,r)+b(0,0,16,5,s)+p(2,1,12,2,r)+p(11,6,3,1,g)+p(4,1,2,3,g)
+ case 'bow':return b(0,0,6,8,r)+b(8,0,6,8,r)+b(5,2,4,4,y)+p(2,1,2,2,g)+p(10,1,2,2,g)
+ case 'cap':return b(1,3,15,6,v)+b(4,1,9,5,v)+p(5,3,6,4,v)+b(0,7,17,4,g)+glint(9,5,y)+b(14,3,5,5,g)
+ case 'pack':return b(3,0,6,5,w)+b(0,3,12,12,t)+b(2,8,8,6,y)+p(4,9,4,1,g)+p(2,5,8,1,r)
+ case 'gown':return b(0,1,16,9,'#353561')+p(2,2,12,2,v)+p(5,4,6,2,y)+p(7,6,2,3,y)
+ case 'grad':return p(1,3,18,3)+p(4,2,12,5)+p(7,1,6,8)+p(5,5,10,5)+p(5,7,10,1,y)+p(17,5,1,5,y)+p(16,9,3,2,y)
+ case 'flag':return p(0,0,2,15)+b(1,0,11,8,s)+glint(6,4,g)
+ case 'eraser':return b(0,0,11,7,g)+p(1,1,5,5,'#78caea')+p(6,1,1,5)+p(2,2,3,1,g)
+ case 'bench':return b(2,1,20,8,t)+p(3,2,18,2,w)+p(3,6,18,1,w)+b(0,8,24,4,'#fbae56')+p(3,12,3,3)+p(18,12,3,3)
+ case 'boat':return p(9,1,1,13)+seq21(5,i=>p(8-2*i,3+2*i,1+2*i,2,g))+p(10,1,5,2,r)+b(0,13,20,4,t)+p(3,17,14,1)+p(3,14,13,1,w)
+ case 'star':return b(4,0,7,14,y)+b(0,4,15,6,y)+p(5,2,5,10,y)+glint(7,6,g)
+ case 'heart':return b(0,0,7,7,s)+b(7,0,7,7,s)+p(2,3,10,5,r)+p(4,8,6,2,r)+p(6,10,2,2,r)+p(2,1,3,2,g)
+ }
+ return ''
+}
+function roomWall(){
+ const n=document.body.classList.contains('night'),p=px,b=rim
+ let art=p(0,0,160,100,n?'#ac91c8':'#ffe4bb')+
+ seq21(20,i=>p(i*8,0,3,54,n?'#b59cd2':'#ffedce'))+
+ seq21(10,i=>seq21(3,j=>glint(5+16*i,10+16*j,n?'#e2bce0':'#ffceaa')))+
+ p(0,47,160,16,n?'#855276':'#cf7958')+seq21(20,i=>p(8*i+1,48,6,14,n?'#aa6984':'#e99c73'))+
+ p(0,46,160,2)+p(0,48,160,2,'#ffe1a3')+p(0,59,160,2)+p(0,61,160,2,'#bb6949')+
+ seq21(5,j=>p(0,63+8*j,160,8,n?'#774e67':'#ba674c')+p(0,64+8*j,160,7,n?'#a76d7d':'#f6b578')+p(0,64+8*j,160,1,n?'#c28391':'#ffd794')+seq21(5,k=>p(k*39+(j%2)*18,64+j*8,1,7,n?'#774e67':'#bc684c')+p(k*39+7+(j%2)*18,67+j*8,9,1,n?'#95566f':'#df915e')))+
+ b(51,8,54,34,'#bf6e50')+b(53,10,50,30,paperGold)+p(55,12,46,26,n?'#494185':'#87daf3')+p(55,27,46,10,n?'#907bc8':'#b7f4f2')
+ if(n)art+=p(83,16,7,7,honey21)+p(85,15,6,6,'#494185')+glint(66,19)+glint(93,25)+glint(74,26)
+ else art+=p(62,16,7,7,'#ffe67f')+p(80,21,16,3,'#fffbeb')+p(85,19,6,3,'#fffbeb')+p(59,27,14,2,'#fffbeb')
+ art+=seq21(9,i=>p(55+5*i,29+(i*7)%6,6,9-(i*7)%6,n?'#515082':'#72ba7b'))+p(77,11,2,28,paperGold)+p(54,24,48,2,paperGold)+b(47,39,62,5,'#ffc983')+
+ b(44,6,68,4,'#a45652')+seq21(2,i=>cluster21(i?96:46,9,b(0,0,13,18,rose21)+b(2,12,9,20,rose21)+p(4,3,2,26,'#ffb3be')+b(1,16,11,4,honey21)))+
+ seq21(7,i=>cluster21(4+i*6,5+[0,2,4,5,4,2,0][i],p(0,0,7,1)+p(2,1,3,4,[mint21,rose21,honey21][i%3])+p(3,5,1,1,cocoa)))+
+ b(119,12,15,15,'#b96258')+b(121,14,11,11,paperGold)+p(126,16,1,5)+p(126,20,4,1)+p(126,20,1,1,rose21)+p(0,0,160,3,'#995452')+p(0,3,160,1,'#ffc37d')
+ return sprite(160,100,art,'wall21')
+}
+
+// id, label, price, sprite size, suggested position or outfit slot
+const inventory21=[
+ ['rug','猫爪地毯',80,44,16,57,81],['stars','星空窗户',150,36,26,5,17],
+ ['shelf','奶油书架',120,29,36,123,33],['chair','蜜糖木椅',0,21,23,81,56],
+ ['desk','榉木书桌',0,40,18,57,65],['book','摊开的书',0,15,7,69,61],
+ ['lamp','草莓台灯',30,18,17,52,50],['bear','小熊靠垫',40,18,15,23,66],
+ ['tree','樱花盆栽',50,24,28,3,44],['tea','热咖啡',60,13,13,85,54],
+ ['glasses','圆框眼镜',20,16,6,'face'],['scarf','莓果围巾',30,16,9,'neck'],
+ ['bow','蜜桃蝴蝶结',25,14,8,'head'],['cap','星星睡帽',35,19,11,'head'],
+ ['pack','焦糖书包',45,12,15,'back'],['gown','毕业学士服',60,16,10,'body']
+].map(([id,name,cost,w,h,x,y])=>({id,name,cost,w,h,x,y,slot:typeof x==='string'?x:''}))
+const item21=id=>inventory21.find(t=>t.id===id)
+let roomTab='room',selected21='',preview21='',drag21=null
+function gameData(){
+ if(!st.isle||typeof st.isle!=='object'||Array.isArray(st.isle))st.isle={}
+ const d=st.isle
+ for(const k of ['owned','pos','hidden','wear','names','stamps','levels'])if(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))d[k]={}
+ return d
+}
+function owns21(t){return !t.cost||gameData().owned[t.id]===true}
+function palName(i=st.pet){const s=gameData().names[i];return typeof s==='string'&&s.trim()?s.slice(0,12):pets[i]}
+function suit21(i=st.pet){
+ const wear=gameData().wear
+ if(!wear[i]||typeof wear[i]!=='object'||Array.isArray(wear[i]))wear[i]={}
+ return wear[i]
+}
+function worn21(slot,i){
+ const test=item21(preview21)
+ if(route==='room'&&test?.slot===slot&&i===st.pet)return test.id
+ const t=item21(suit21(i)[slot])
+ return t&&t.slot===slot&&owns21(t)?t.id:''
+}
+function roomGo(tab='room'){
+ roomTab=tab;preview21=selected21='';drag21=null;go('room')
+}
+function rerender21(){
+ const y=scrollY;go('room');scrollTo(0,y)
+}
+function rename21(){
+ let name=$('#name21').value.trim().slice(0,12)
+ gameData().names[st.pet]=name;save();rerender21();say('以后叫我'+palName()+'吧！')
+}
+function pick21(id){
+ const t=item21(id)
+ if(!t)return
+ selected21=id;preview21=owns21(t)?'':id
+ if(t.slot&&owns21(t)){
+  let suit=suit21()
+  if(suit[t.slot]===id)delete suit[t.slot];else suit[t.slot]=id
+  save()
+ }else if(!t.slot&&owns21(t)&&gameData().hidden[id]){delete gameData().hidden[id];save()}
+ rerender21()
+ if(preview21||!t.slot)$('#studio21')?.scrollIntoView({block:'start'})
+}
+function pay21(id,back=false){
+ const t=item21(id),d=gameData()
+ if(!t?.cost||owns21(t)!==back||(!back&&preview21!==id))return
+ if(!back&&st.coins<t.cost)return say('还差 '+(t.cost-st.coins)+' 枚贝壳')
+ if(!confirm((back?'退回「'+t.name+'」，收回 '+t.cost:'兑换「'+t.name+'」，花费 '+t.cost)+' 枚贝壳？'))return
+ if(back){
+  delete d.owned[id];delete d.pos[id];delete d.hidden[id];if(d.front===id)d.front=''
+  for(let i=0;i<pets.length;i++)if(suit21(i)[t.slot]===id)delete suit21(i)[t.slot]
+  st.coins+=t.cost;selected21=''
+ }else{
+  d.owned[id]=true;st.coins-=t.cost
+  if(t.slot)suit21()[t.slot]=id
+ }
+ preview21='';award21();save();rerender21();say(back?'贝壳已退回':t.slot?'换好啦！':'已经摆进自习室啦！')
+}
+function place21(t,x,y){return [Math.max(0,Math.min(160-t.w,Math.round(x))),Math.max(0,Math.min(100-t.h,Math.round(y)))]}
+function position21(t){
+ const a=gameData().pos[t.id]
+ return Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)?place21(t,...a):[t.x,t.y]
+}
+function move21(e,kind){
+ const area=e.currentTarget,d=gameData()
+ if(preview21||roomTab!=='room'||e.target.closest('.local21'))return
+ const bounds=area.getBoundingClientRect(),x=(e.clientX-bounds.left)*160/bounds.width,y=(e.clientY-bounds.top)*100/bounds.height
+ if(kind==='start'){
+  if(!e.isPrimary||e.button!==0)return
+  const id=e.target.closest('[data-prop]')?.dataset.prop,t=item21(id||selected21)
+  if(!t||t.slot||!owns21(t)||d.hidden[t.id])return
+  let [u,v]=position21(t)
+  drag21={t,ptr:e.pointerId,dx:id?x-u:t.w/2,dy:id?y-v:t.h/2,current:[u,v],start:[x,y],tap:!id}
+  area.setPointerCapture(e.pointerId)
+ }
+ const a=drag21
+ if(!a||a.ptr!==e.pointerId)return
+ if(kind==='cancel'){drag21=null;rerender21();return}
+ const node=area.querySelector('[data-prop="'+a.t.id+'"]')
+ if(a.tap||Math.hypot(x-a.start[0],y-a.start[1])>1){
+  a.current=place21(a.t,x-a.dx,y-a.dy)
+  node.style.left=a.current[0]/1.6+'%';node.style.top=a.current[1]+'%'
+ }
+ if(kind==='end'){
+  d.pos[a.t.id]=a.current;selected21=a.t.id;drag21=null;save();rerender21()
+ }
+}
+function arrange21(action){
+ const t=item21(selected21),d=gameData()
+ if(action==='reset'){
+  if(!confirm('全部家具回到推荐位置，保留已购家具？'))return
+  d.pos={};d.hidden={};selected21=''
+ }else if(action==='clear'){selected21=preview21=''}
+ else if(t&&!t.slot&&owns21(t)){
+  if(action==='hide'){d.hidden[t.id]=true;selected21=''}
+  else if(action==='front')d.front=t.id
+  else if(action==='home'){delete d.pos[t.id];if(d.front===t.id)d.front=''}
+  else{
+   let [x,y]=position21(t)
+   d.pos[t.id]=place21(t,x+({left:-2,right:2}[action]||0),y+({up:-2,down:2}[action]||0))
+  }
+ }
+ if(action==='reset')d.front=''
+ if(action!=='clear')save()
+ rerender21()
+}
+function studio21(){
+ const d=gameData(),wear=roomTab==='wear'
+ const props=inventory21.filter(t=>!t.slot&&(preview21===t.id||owns21(t)&&!d.hidden[t.id])).map(t=>{
+  const [x,y]=position21(t),active=selected21===t.id&&!wear
+  return '<span data-prop="'+t.id+'" class="prop21 '+(active?'chosen21':'')+'" style="top:'+y+'%;left:'+x/1.6+'%;width:'+t.w/1.6+'%;z-index:'+(d.front===t.id||active?4:1)+'">'+sprite(t.w,t.h,miniature(t.id))+'</span>'
+ }).join('')
+ return '<div class="studio21 '+(wear?'dress21':'')+'" id="studio21" onpointerdown="move21(event,\'start\')" onpointermove="move21(event,\'move\')" onpointerup="move21(event,\'end\')" onpointercancel="move21(event,\'cancel\')">'+roomWall()+props+B(actor21(st.pet,wear?'':'walk'),'greet21(this)','local21'+(selected21&&!wear?' moving21':''),'aria-label="和'+esc(palName())+'打招呼"')+'</div>'
+}
+const tabs21={room:'自习室',wear:'衣帽间',garden:'小岛成长',album:'贴纸册'}
+function roomPage(){
+ const t=item21(selected21),d=gameData(),wear=roomTab==='wear'
+ const top=box(spread(heading(escTitle21()),B(icon(4)+st.coins,"go('shop')",'flat','aria-label="去贝壳商店"'))+'<div class="tabs21">'+Object.entries(tabs21).map(([k,v])=>B(v,"roomGo('"+k+"')",roomTab===k?'sel':'','aria-pressed="'+(roomTab===k)+'"')).join('')+'</div>')
+ if(roomTab==='album')return top+album21()
+ if(roomTab==='garden')return top+growth21()
+ const buttons=(a,b)=>B(a,"arrange21('"+b+"')",'flat')
+ const control=preview21?spread('<b>预览 · '+t.name+'（未扣款）</b>',row(B(st.coins<t.cost?'还差 '+(t.cost-st.coins)+' 贝壳':t.cost+' 贝壳兑换',"pay21('"+t.id+"')",'primary',st.coins<t.cost?'disabled':'')+buttons('取消','clear'))):
+ t?'<p><b>'+t.name+'</b>　'+(wear?(suit21()[t.slot]===t.id?'已穿戴':'已取下'):'拖动家具，或点空白处摆放。')+'</p>'+row((wear?'':buttons('左','left')+buttons('右','right')+buttons('上','up')+buttons('下','down')+buttons('置顶','front')+buttons('归位','home')+buttons('收起','hide'))+(t.cost?B('退回 '+t.cost+' 贝壳',"pay21('"+t.id+"',true)"):'')+buttons('完成','clear')):
+ wear?'<p>每位伙伴都有自己的名字和搭配。衣服共享，再点已穿戴的衣服可脱下。</p>':'<p>拖动家具布置房间，或先点下方家具，再点屋内空位。摆放自动保存。</p>'
+ return top+box(studio21()+'<div class="tools21">'+control+'</div>'+
+ (wear?'<div class="palRow">'+pets.map((p,i)=>B(petArt(i,'',0)+'<br>'+p,'st.pet='+i+';save();roomGo(\'wear\')',st.pet===i?'sel':'')).join('')+'</div><p></p>'+row('<input id="name21" aria-label="伙伴名字" maxlength="12" placeholder="'+pets[st.pet]+'" value="'+esc(d.names[st.pet]||'')+'">'+B('取名字','rename21()'))+row(hats.map((s,i)=>B(s+(needs[i]>lifetime()?' · 练习 '+needs[i]+' 次':''),'setHat21('+i+')',!suit21().head&&(st.hat||0)===i?'sel':'',needs[i]>lifetime()?'disabled':'')).join('')):'') )+
+ box(spread('<h2>'+(wear?'换装小铺':'家具小铺')+'</h2>',wear?'':buttons('重置布局','reset'))+'<div class="catalog21">'+inventory21.filter(t=>!!t.slot===wear).map(t=>{
+  const owned=owns21(t),active=wear?suit21()[t.slot]===t.id:!d.hidden[t.id]
+  return B(sprite(t.w,t.h,miniature(t.id))+'<b>'+t.name+'</b><small>'+(owned?active?wear?'已穿戴':'已摆放':wear?'换上':'摆回去':'试'+(wear?'穿':'摆')+' · '+t.cost)+'</small>',"pick21('"+t.id+"')",selected21===t.id?'sel':'','data-goods="'+t.id+'"')
+ }).join('')+'</div><small>兑换后再点物品，可原价退回。初始家具免费。</small>')
+}
+function escTitle21(){return roomTab==='room'?palName()+'的自习室':roomTab==='wear'?palName()+'的衣帽间':tabs21[roomTab]}
+function setHat21(i){if(lifetime()<needs[i])return;delete suit21().head;st.hat=i;save();roomGo('wear')}
+
+function actor21(i=st.pet,action=''){
+ if(!Number.isInteger(i)||!pets[i])i=1
+ if(!['walk','joy','grad','flag','read','rest','hello',''].includes(action))action=''
+ const p=px,b=rim,fur=['#efad60','#fff4dc','#fff7f5','#bd7651','#424978'][i]
+ const head=worn21('head',i),happy=['joy','flag','grad','hello'].includes(action)
+ const face=petArt(i,happy?'joy':'',head||action==='grad'?0:st.hat||0).replace(/^<svg[^>]+>/,'').replace('</svg>','')
+ let a=p(9,32,20,2,'#663c5c44')+cluster21(24,21,i===4?b(1,4,6,5,fur):i===1?b(0,3,9,5,fur)+b(5,-1,4,7,fur)+p(6,0,2,3,honey21):b(1,1,6,6,fur),'tail21')
+ if(worn21('back',i))a+=cluster21(23,14,miniature('pack'))
+ a+=cluster21(11,29,b(0,0,7,5,fur),'foot21')+cluster21(20,29,b(0,0,7,5,fur),'foot21 alt21')
+ a+=b(11,19,16,13,fur)+p(15,24,8,6,paperGold)
+ if(worn21('body',i))a+=cluster21(11,22,miniature('gown'))
+ a+=cluster21(7,3,face,'head21')
+ if(head||action==='grad')a+=cluster21(action==='grad'?9:head==='cap'?10:17,head==='bow'?6:0,miniature(action==='grad'?'grad':head))
+ if(worn21('face',i))a+=cluster21(11,14,p(0,0,7,1)+p(0,5,7,1)+p(0,1,1,4)+p(6,1,1,4)+p(7,2,2,1)+p(9,0,7,1)+p(9,5,7,1)+p(9,1,1,4)+p(15,1,1,4)+p(1,1,1,1,'white')+p(10,1,1,1,'white'))
+ if(worn21('neck',i))a+=cluster21(11,22,miniature('scarf'))
+ if(['read','joy','rest','flag'].includes(action))a+=cluster21(11,24,miniature('book'),'open21')
+ a+=b(8,23,6,5,fur)+cluster21(24,23,b(0,0,6,5,fur),happy?'wave21':'')
+ if(action==='flag')a+=cluster21(26,10,miniature('flag'),'cheer21')
+ if(action==='rest')a+=cluster21(24,19,miniature('eraser'),'cheer21')
+ if(action==='joy'||action==='grad')a+=glint(5,10,honey21)+glint(32,8,rose21)
+ a+=cluster21(27,6,p(0,0,5,1)+p(3,1,1,1)+p(2,2,1,1)+p(1,3,1,1)+p(0,4,5,1),'sleep21')
+ return sprite(38,36,a,'actor21 '+action+'21')
+}
+function greet21(button,i=st.pet){
+ document.body.classList.remove('sleeping21')
+ const a=button.querySelector('.actor21')
+ if(a){a.classList.remove('hello21');void a.getBoundingClientRect();a.classList.add('hello21')}
+ say(palName(i)+' · '+['把这一题藏进腮帮子里。','翻页吧，我帮你压住书角。','耳朵竖好啦，背给我听听。','先伸个懒腰，再背下一条。','冰面有点滑，慢慢走也算前进。'][i])
+}
+function track21(pass){
+ session.chain21=pass?(session.chain21||0)+1:0
+ session.reaction=pass?session.chain21>=3?'flag':'joy':'rest'
+ const h=new Date().getHours(),d=gameData()
+ if(h>=5&&h<9)d.early=true
+ if(h<5||h>=23)d.late=true
+ d.chain=Math.max(Number(d.chain)||0,session.chain21)
+}
+function sheetPal21(){
+ $('#sheetPal21')?.remove()
+ const b=document.createElement('button')
+ b.id='sheetPal21';b.innerHTML=actor21(st.pet,session.reaction);b.ariaLabel='陪读伙伴';b.onclick=()=>greet21(b)
+ page.append(b);setTimeout(()=>b.remove(),2000)
+}
+function gameTick21(){
+ document.body.classList.toggle('sleeping21',Date.now()-activity>90000)
+}
+for(const event of ['pointerdown','keydown','scroll'])window.addEventListener(event,()=>document.body.classList.remove('sleeping21'),{passive:true})
+setInterval(gameTick21,5000)
+const thresholds21=[0,.1,.25,.5,.75,1],stages21=['起步小屋','门前开花','树下长椅','花园小院','彩灯小屋','毕业学堂']
+function scores21(){
+ const independent=new Set()
+ for(const p of Object.values(st.paths||{}))for(const [id,m] of Object.entries(p.marks||{}))if(m[4]===3)independent.add(id)
+ return courses.map((c,i)=>{
+  const n=c.rows.filter(r=>mastered(r)||independent.has(r.id)).length,total=c.rows.length
+  const raw=thresholds21.filter(t=>n/total>=t).length-1
+  const old=gameData().levels[i]
+  return {n,total,level:Number.isInteger(old)&&old<=5?Math.max(raw,old):raw}
+ })
+}
+function trackGrowth21(){
+ const d=gameData(),before=d.levels[subject]
+ for(const [i,r] of scores21().entries())d.levels[i]=r.level
+ if(session&&before!==5&&d.levels[subject]===5)session.reaction='grad'
+}
+function decorations21(level){
+ let art=''
+ if(level>=1)art+=cluster21(4,43,blossom(0,0)+px(-1,3,2,4,'#48975a'))
+ if(level>=2)art+=cluster21(8,35,miniature('bench'))
+ if(level>=3)art+=seq21(4,i=>cluster21(60+6*i,43-i%2*3,px(-2,1,5,5,'#569443')+blossom(0,0,i%2?honey21:rose21)))
+ if(level>=4)art+=seq21(9,i=>cluster21(10+i*7,8+[0,2,4,5,6,5,4,2,0][i],px(0,0,8,1)+rim(1,1,6,5,i%2?rose21:mint21)+px(2,3,4,2,paperGold),'bulbs21'))
+ if(level>=5)art+=cluster21(32,0,miniature('grad'))
+ return art
+}
+function cottage21(i,level){
+ const p=px,b=rim,c=['#f4a251','#6faaea','#fa8fa7','#e98c56','#7f98e4'][i]
+ let a=p(3,46,76,4,'#63a66a')+b(15,18,54,29,paperGold)+b(34,28,15,19,'#bb6854')+p(37,31,9,14,'#e89961')+p(44,37,2,2,honey21)
+ for(const x of [20,53])a+=b(x,29,10,10,'#ffb533')+p(x+4,30,2,8,paperGold)+p(x+1,33,8,1,paperGold)
+ if(level===5)a+=b(5,18,14,24,'#ffcb76')+b(64,18,14,24,'#ffcb76')+b(3,15,18,6,c)+b(62,15,18,6,c)+p(9,24,5,8)+p(69,24,5,8)
+ a+=seq21(8,j=>b(32-j*3,2+j*3,19+j*6,5,c)+p(34-j*3,3+j*3,14+6*j,1,'#ffffff60'))
+ return sprite(84,52,a+decorations21(level),'cottage21')
+}
+function mapExtra21(i,s){
+ const l=s.level
+ if(!l)return ''
+ const part=(art,w,h,x,y,size)=>'<span class="mapItem21" style="width:'+size+'%;left:'+x+'%;top:'+y+'%">'+sprite(w,h,art)+'</span>'
+ const cx=[42,45,57,55,43][i],cy=[9,10,-4,0,-3][i]
+ const flowers=blossom(4,4)+px(4,7,1,3,'#437a39')+(l>=3?blossom(12,5,honey21)+blossom(19,4):'')
+ const x=[9,19,12,10,6][i],y=[90,91,88,89,94][i]
+ return part(flowers,24,11,x-6,y-8,21)+
+ (l>=2?part(miniature('bench'),24,15,x+12,y,16):'')+
+ (l>=4?part(seq21(7,j=>cluster21(j*6,[0,2,3,4,3,2,0][j],px(0,0,7,1)+rim(1,1,5,5,j%2?honey21:rose21),'bulbs21')),43,11,cx-19,cy+27,39):'')+
+ (l>=5?part(rim(4,7,12,10,'#ffc778')+px(8,10,4,6)+miniature('grad'),20,18,cx-7,cy,14):'')
+}
+function seasons21(){
+ return '<span class="sea21">'+sprite(20,18,miniature('boat'))+'</span>'+seq21(8,i=>'<span class="fly21" style="left:'+ [11,44,85,54,23,67,40,74][i]+'%;top:'+ [40,24,37,67,89,42,64,75][i]+'%;animation-delay:-'+i*1.7+'s">'+sprite(11,9,rim(0,1,5,6,rose21)+rim(6,1,5,6,honey21)+px(5,2,1,6))+'</span>')
+}
+function growth21(){
+ return box('<p>自由练习满级或第五关独立通过都算掌握。同题只计一次，已解锁的建筑会保留。</p>'+row(stages21.map((t,i)=>'<small>'+thresholds21[i]*100+'% · '+t+'</small>').join('')))+
+ '<div class="grove21">'+scores21().map(({n,total,level},i)=>box(spread('<b>'+esc(courses[i].key)+'</b>','Lv.'+(level+1)+' '+stages21[level])+'<div class="plot21">'+cottage21(i,level)+B(actor21(i,level===5?'grad':'walk'),'greet21(this,'+i+')','plotPal21','aria-label="和'+pets[i]+'打招呼"')+'</div>'+bar(n,total)+'掌握 '+n+' / '+total+'<br><small>'+(level===5?'已获得毕业纪念帽':'再掌握 '+(Math.ceil(total*thresholds21[level+1])-n)+' 题解锁'+stages21[level+1])+'</small><p></p>'+B('去学习','openCourse('+i+')','primary'))).join('')+'</div>'
+}
+const stickerIds21=['boat','tree','star','bear','book','eraser','lamp','glasses','bow','pack','flag','tea','cap','scarf','heart','grad']
+function badges21(){
+ const d=gameData(),s=scores21()
+ return [['初次登岛',Object.values(st.days).filter(n=>n>0).length,1],['樱花发夹',lifetime(),5],['星星王冠',lifetime(),20],['单日练习',Math.max(0,...Object.values(st.days)),50],['回忆收藏家 · 自由满级',all.filter(mastered).length,100],['错题终结者 · 已移出',all.filter(r=>stat(r).errors&&!stat(r).wrong).length,20],
+ ...courses.map((c,i)=>[c.key+'毕业',s[i].n,s[i].total]),['早起的鸟儿 · 5–9 时答题',+!!d.early,1],['午夜背书人 · 23–5 时答题',+!!d.late,1],['连续独立通过',graphNum(d.chain),5],['布置小屋 · 兑换家具',inventory21.filter(t=>t.cost&&!t.slot&&owns21(t)).length,3],['背背岛荣誉毕业生',s.filter(r=>r.level===5).length,5]]
+}
+function award21(silent=false){
+ const d=gameData(),won=[]
+ badges21().forEach(([title,a,b],i)=>{if(a>=b&&!d.stamps[i]){d.stamps[i]=today();won.push([title,i])}})
+ if(!won.length||silent||st.quiet)return
+ const [title,i]=won[won.length-1],id=stickerIds21[i],t=item21(id)
+ document.getElementById('popup21')?.remove()
+ const node=document.createElement('div');node.id=node.className='popup21';node.setAttribute('role','status')
+ node.innerHTML=sprite(t?.w||20,t?.h||18,miniature(id))+'<span>新贴纸 · '+esc(title)+(won.length>1?' 等 '+won.length+' 枚':'')+'</span>'
+ document.body.append(node);setTimeout(()=>node.remove(),2100)
+}
+function album21(){
+ const d=gameData(),list=badges21(),won=list.filter(([,n,t],i)=>d.stamps[i]||n>=t).length
+ return box(spread(heading('成就贴纸册'),'<b>'+won+' / '+list.length+'</b>')+bar(won,list.length)+'<p>达成后永久收藏。点亮的贴纸可以点开盖章。</p><div class="album21">'+list.map(([name,n,total],i)=>{
+ const done=d.stamps[i]||n>=total,t=item21(stickerIds21[i]),w=t?.w||20,h=t?.h||18
+ return B(sprite(w,h,miniature(stickerIds21[i]),'sticker21')+'<b>'+esc(name)+'</b><small>'+(done?'已达成 · 盖章':'还差 '+(total-n)+' · '+n+'/'+total)+'</small>',"stamp21(this,"+i+")",done?'won21':'locked21',done?'':'disabled')
+ }).join('')+'</div>')
+}
+function stamp21(b,i){
+ b.classList.remove('ink21');void b.offsetWidth;b.classList.add('ink21')
+ say('收录成功 · '+badges21()[i][0])
+}
+
 // Keep new per-course counters independent of the older daily totals.
 function logOutcome(day,r,pass,assisted){
  const d=(day.detail??={})[r.i]??={n:0,ok:0,lost:0,solo:0}
@@ -421,7 +754,7 @@ function readStage(){
  let earned=get(r).read?0:2
  get(r).read=true
  if(earned){planProgress(r.i);st.days[day]=(st.days[day]||0)+1;earned+=studyReward(day);st.coins+=earned}
- session.reaction='joy';markStage(r,true,earned);session.ok++;session.pos++;next()
+ session.reaction='joy';markStage(r,true,earned);award21();session.ok++;session.pos++;next()
 }
 function stageFinish(){
  const p=st.paths[session.track],n=session.stage,a=phaseInfo(p,n,pathRows(p))
@@ -683,16 +1016,11 @@ function nav(){
 theme();document.body.classList.toggle('alone',quizFocus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,insights:insightsPage,stats:dashboard,security:()=>securityPage(),admin:()=>adminPage(),list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({room:roomPage,topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,insights:insightsPage,stats:dashboard,security:()=>securityPage(),admin:()=>adminPage(),list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
-function ornament(p){
-if(p<.1)return ''
-let stage=p>=1?4:p>=.75?3:p>=.5?2:p>=.25?1:0
-const leaf='<path fill="#47763b" d="M6 6h2v7H6zM3 8h3v2H3zM8 9h3v2H8z"/><path fill="#ff789d" d="M5 1h4v2h2v3H9v2H5V6H3V3h2z"/><path fill="#ffed92" d="M6 3h2v2H6z"/>'
-const flag='<path fill="#603033" d="M2 0h2v14H2z"/><path fill="#ef5677" d="M4 1h9v2h-2v2h2v2H4z"/>'
-const hat='<path fill="#342857" d="M0 4h3V2h4V1h3v1h4v2h2v2h-3v5H4V6H0z"/><path fill="#fdc349" d="M2 6h2v7H2zM5 8h7v2H5z"/>'
-let art=stage===4?hat:stage===3?flag:leaf
-return '<svg class="ornament" viewBox="0 0 16 16"><title>'+['花芽','花丛','花园','彩旗','毕业帽'][stage]+'</title>'+art+'</svg>'+([1,2].includes(stage)?'<svg class="ornament second" viewBox="0 0 16 16">'+leaf+'</svg>':'')+(stage===2?'<svg class="ornament third" viewBox="0 0 16 16">'+leaf+'</svg>':'')
+function gameShortcut21(){
+ return B(actor21(st.pet,'walk')+'<span><b>'+esc(palName())+'的自习室</b><small>布置 · 换装 · 成长 · 贴纸</small></span>'+icon(6),"roomGo()",'door21')
+
 }
 let sprintIndex=0,sprintSize=10
 const sprintNames=['到期错题','重点未答','其他到期']
@@ -811,8 +1139,8 @@ function studyReward(day){
 function home(){
 slotMap()
 let next=nearestExam(),count=st.days[today()]||0
-let map=[[12,6,32,29],[51,5,37,33],[6,39,39,26],[56,40,38,28],[24,65,41,25]].map(([x,y,w,h],i)=>{let c=courses[i],recent=recentPath(i),p=recent?(parseFloat(pathScore(recent,pathRows(recent)))||0)/100:c.rows.filter(mastered).length/c.rows.length;let n=c.rows.filter(practiced).length;return B(ornament(p)+(recent?'<span class="isle-count">闯关 '+pathScore(recent,pathRows(recent))+'</span>':n?'<span class="isle-count">'+n+'/'+c.rows.length+'</span>':''),'openCourse('+i+')','zone','aria-label="'+c.key+'" style="--ax:'+[69,72,88,70,65][i]+'%;--ay:'+[31,34,23,28,14][i]+'%;left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"')}).join('')
-return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+map+'</div><aside class="side"><div class="cat"></div><div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div>'+studyTile(next)+
+const growth=scores21();let map=[[12,6,32,29],[51,5,37,33],[6,39,39,26],[56,40,38,28],[24,65,41,25]].map(([x,y,w,h],i)=>{let c=courses[i],recent=recentPath(i);let n=c.rows.filter(practiced).length;return B(mapExtra21(i,growth[i])+(recent?'<span class="isle-count">闯关 '+pathScore(recent,pathRows(recent))+'</span>':n?'<span class="isle-count">'+n+'/'+c.rows.length+'</span>':''),'openCourse('+i+')','zone','aria-label="'+c.key+'" style="--ax:'+[69,72,88,70,65][i]+'%;--ay:'+[31,34,23,28,14][i]+'%;left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"')}).join('')
+return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+seasons21()+map+'</div><aside class="side"><div class="cat"></div>'+gameShortcut21()+'<div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div>'+studyTile(next)+
 B('今日计划与统计',"go('stats')",'flat')+B('考前冲刺'+(next?'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':''),'enterSprint()','next')+'</aside></div>'
 }
 function catalog(){return box(spread(heading('我的课程'),B('进行中 '+resumeList().length,"go('bench')"),B('随身笔记本','openFinder()'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+tally(c.rows)+'<br>'+resumeList().filter(v=>v.i===i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
@@ -1180,6 +1508,7 @@ function toggleFav(el){let x=get(current());x.fav=!x.fav;el.innerHTML=icon(3)+(x
 function grade(g,sheetMode=false){
 if(!checked)return;checked=false
 let r=current(),x=get(r),pass=g>=2
+if(!st.isle?.seeded){trackGrowth21();award21(true);gameData().seeded=true}
 if(session.m===3&&options[answer[0]]!==r){pass=false;g=0}
 if(!sheetMode&&session.strict&&session.m!==4&&session.m!==3&&pass&&(blanks.length?blanks.some((k,i)=>norm(k)!==norm(answer[i])):norm(answer[1])!==norm(r.a))){pass=false;g=1;say('逐字核对有差异，已标记待练')}
 planProgress(r.i);let dayStats=diary();dayStats.n++;if(pass)dayStats.ok++;logOutcome(dayStats,r,pass,hint)
@@ -1198,7 +1527,7 @@ let day=today();st.days[day]=(st.days[day]||0)+1
 earned+=(first?2:0)+(pass&&!hint?3:0)+studyReward(day)
 if((session.stage===5&&pass&&!hint||!session.stage&&x.lv===5)&&!x.medal){earned+=10;x.medal=true}
 if(session.m===2&&pass&&!hint&&!x.big){earned+=15;x.big=true}
-session.reaction=pass&&!hint?'joy':'rest';if(session.stage)markStage(r,pass,earned);st.coins+=earned;session.pos++;if(sheetMode){save();nav()}else next();if(!st.quiet&&!session.cards)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
+track21(pass&&!hint);if(session.stage)markStage(r,pass,earned);trackGrowth21();award21();st.coins+=earned;session.pos++;if(sheetMode){save();nav();sheetPal21()}else next();if(!st.quiet&&!session.cards)say((cleared?'巩固成功，已移出错题本':!pass?'留给下一轮再练':x.wrong?(hint?'用过提示，下次试试独立答':'待巩固，到期后再答一次'):'已记录')+(earned?'　贝壳 +'+earned:''))
 }
 function done(){if(session.topic!=null)return topicEnd();if(session.gap)return box(buddy()+heading('本组查漏完成')+esc(session.label)+'<p>自评通过 '+session.ok+' / '+session.pos+' 题</p>'+gapMeter(pool())+row(B('继续查漏',"go('gaps')",'primary')+B('回到课程',"go('course')")))
 if(session.cards)return deckFinish();if(session.sprint)return sprintEnd();if(session.stage)return stageFinish();
@@ -1332,7 +1661,7 @@ function refund(i){
 }
 function shop(){
 
-return petRoom()+box(heading('贝壳商店')+'<div id="fitting" class="tint" hidden></div>'+'<p>首次练习 +2，独立答对 +3，错题巩固移出 +5，首次掌握 +10，完成每日目标 +30。贝壳只用来换装饰。</p>'+'<p>换肤会改变导航、卡片、按钮、填空和进度条。岛屿原画仍随昼夜变化。</p>'+grid(['随昼夜变化',...colors.slice(1)].map((t,i)=>{
+return box(gameShortcut21()+row(Object.entries(tabs21).map(([k,t])=>B(t,"roomGo('"+k+"')")).join('')))+petRoom()+box(heading('贝壳商店')+'<div id="fitting" class="tint" hidden></div>'+'<p>首次练习 +2，独立答对 +3，错题巩固移出 +5，首次掌握 +10，完成每日目标 +30。贝壳只用来换装饰。</p>'+'<p>换肤会改变导航、卡片、按钮、填空和进度条。岛屿原画仍随昼夜变化。</p>'+grid(['随昼夜变化',...colors.slice(1)].map((t,i)=>{
  let owned=!i||st.bag.includes(i)
  return '<div class="sample" data-sample="'+i+'"><b>'+t+'</b><div class="swatch"><i></i><i></i><i></i></div>'+row(B('试穿','fittingRoom('+i+')')+B(st.style===i?'已穿戴':owned?'换上':i*20+' 贝壳兑换','buy('+i+')','primary')+(i&&owned?B('退回 '+i*20+' 贝壳','refund('+i+')','flat'):''))+'</div>'
 }).join('')))+medals()}
@@ -1342,7 +1671,7 @@ return (typeof securityPage==='function'?box(spread(heading('账号与权限'),B
 function backup(record=st,label='背背岛记录'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(record)],{type:'application/json'}));a.download=label+'-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 async function restore(file){if(!file)return;try{
 let x=JSON.parse(await file.text());if(['line','size','theme','style','pet'].some(k=>x[k]!=null&&!Number.isFinite(x[k]))||x.last&&(!Number.isInteger(x.last.ok)||!Array.isArray(x.last.ids)||x.last.m<0||x.last.m>5||x.last.draft&&(!Number.isInteger(x.last.draft.level)||!Array.isArray(x.last.draft.answer)))||x.version!==1||!x.log||!x.days||!Array.isArray(x.bag)||!Number.isInteger(x.goal)||!Number.isInteger(x.coins)||Object.values(x.days).some(v=>!Number.isInteger(v))||Object.entries(x.log).some(([k,s])=>!Object.hasOwn(db,k)||!s||typeof s!=='object'||['lv','errors','count'].some(f=>s[f]!=null&&!Number.isInteger(s[f])))||x.last&&(!Number.isInteger(x.last.pos)||!Number.isInteger(x.last.m)||!x.last.ids[x.last.pos]||!x.last.ids.every(k=>Object.hasOwn(db,k))))throw Error()
-if(!validPaths(x))throw Error()
+if(!validPaths(x)||x.pet!=null&&(!Number.isInteger(x.pet)||!pets[x.pet]))throw Error()
 if(x.paperHistory&&Object.values(x.paperHistory).some(a=>!Array.isArray(a)||a.some(h=>!h||!Number.isInteger(h.ok)||!Number.isInteger(h.total))))throw Error()
 if(x.papers&&Object.entries(x.papers).some(([i,p])=>!courses[i]||!Array.isArray(p.cards)||p.cards.length>20||!Number.isInteger(p.pos)||!p.cards[p.pos]||p.cards.some(c=>!Object.hasOwn(db,c.id)||db[c.id].i!==Number(i)||!Number.isInteger(c.k)||!db[c.id].keys[c.k]||typeof c.value!=='string')))throw Error()
 if(x.sheets&&Object.values(x.sheets).some(s=>!Number.isInteger(s.order)||!s.items))throw Error()
@@ -1373,11 +1702,13 @@ function petArt(i=st.pet,mood='',hat=st.hat||0){
  if(i===1){rect(5,9,4,3,gold);rect(7,8,3,2,gold);rect(15,9,4,3,ink);rect(14,8,3,2,ink)}
  if(i===4){rect(6,12,12,6,cream);for(let x of [7,13])rect(x,11,4,3,cream)}
  if(i===0||i===3){rect(8,15,8,4,cream);rect(9,14,6,2,cream)}
+ art+='<g class="eyes21">'
  for(let x of [7,15]){
   if(mood==='joy'){rect(x,13,2,1);rect(x-1,14,1,1);rect(x+2,14,1,1)}
   else if(mood==='rest')rect(x,14,2,1)
   else{rect(x,12,2,3);rect(x,12,1,1,'white')}
  }
+ art+='</g>'
  for(let x of [6,16])rect(x,15,2,1,pink)
  if(i===4){rect(10,15,4,1,gold);rect(11,16,2,1,'#f68c36')}
  else{rect(11,15,2,1);rect(10,16,1,1);rect(13,16,1,1)}
@@ -1386,16 +1717,12 @@ function petArt(i=st.pet,mood='',hat=st.hat||0){
  return '<svg class="pixelPal" viewBox="0 0 24 22" aria-hidden="true">'+art+'</svg>'
 }
 function buddy(){
- const mood=checked?'rest':session?.reaction||''
- return B(petArt(st.pet,mood),'petTalk()','extra pal '+(mood==='joy'?'happy':''),'aria-label="'+(pets[st.pet]||'陪读伙伴')+'，点一下互动"')
-}
-function petTalk(){
- const phrases=['把这一题藏进腮帮子里。','翻页吧，我帮你压住书角。','耳朵竖好啦，背给我听听。','先伸个懒腰，再背下一条。','冰面有点滑，慢慢走也算前进。']
- say(pets[st.pet]+' · '+phrases[st.pet])
+ const state=checked?'read':session?.reaction||'read'
+ return B(actor21(st.pet,state),'greet21(this)','extra pal '+(['joy','flag','grad'].includes(state)?'happy':''),'aria-label="'+esc(palName())+'，点一下互动"')
 }
 function equipPal(i,h){
  if(!pets[i]||!hats[h]||lifetime()<needs[h])return
- st.pet=i;st.hat=h;save();refreshStall()
+ st.pet=i;delete suit21(i).head;st.hat=h;save();refreshStall()
 }
 function refreshStall(){
  let y=window.scrollY;go('shop');window.scrollTo(0,y)
@@ -1410,15 +1737,11 @@ function fittingRoom(i){
 function petRoom(){
  const n=lifetime(),hat=st.hat||0
  return box(spread(heading('陪读小屋'),'<b>'+icon(4)+st.coins+' 贝壳</b>')+
- '<div class="palRow">'+pets.map((t,i)=>B(petArt(i,i===st.pet?'joy':'',hat)+'<br>'+t,'equipPal('+i+','+hat+')',i===st.pet?'sel':'','aria-pressed="'+(i===st.pet)+'"')).join('')+'</div>'+
+ '<div class="palRow">'+pets.map((t,i)=>B(petArt(i,i===st.pet?'joy':'',hat)+'<br>'+t,'st.pet='+i+';save();refreshStall()',i===st.pet?'sel':'','aria-pressed="'+(i===st.pet)+'"')).join('')+'</div>'+
  '<p>'+pets[st.pet]+'陪你读书 · 全岛累计练习 '+n+' 次</p>'+row(hats.map((t,h)=>B(t+(n<needs[h]?' · 还差 '+(needs[h]-n)+' 次':''),'equipPal('+st.pet+','+h+')',h===hat?'sel':'',n<needs[h]?'disabled':'')).join(''))+
  '<small>配饰随练习解锁，所有伙伴都能戴。答题时点头像可以互动。</small>')
 }
-function medals(){
- const best=Math.max(0,...Object.values(st.days))
- const badges=[['初次登岛',Object.keys(st.days).length,1],['樱花发夹',lifetime(),5],['星星王冠',lifetime(),20],['今日面包 · 单日练习',best,50],['回忆收藏家 · 自由满级',all.filter(mastered).length,100],['错题清扫员 · 已移出',all.filter(r=>stat(r).errors&&!stat(r).wrong).length,20],...courses.map(c=>[c.key+'毕业 · 自由满级',c.rows.filter(mastered).length,c.rows.length])]
- return box(heading('成就册')+grid(badges.map(([t,n,total])=>'<div class="tint">'+icon(3)+t+bar(n,total)+'<small>'+(n>=total?'已达成':'还差 '+(total-n))+' · '+n+' / '+total+'</small></div>').join('')))
-}
+function medals(){return album21()}
 // Floating blank controls track the visual viewport, including keyboard resize.
 let editingBlank=null,blankDock=null,alignFrame=0,composing=false
 function editableBlanks(){
