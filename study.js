@@ -300,7 +300,7 @@ function seasons21(){
  return '<span class="sea21">'+sprite(20,18,miniature('boat'))+'</span>'+seq21(8,i=>'<span class="fly21" style="left:'+ [11,44,85,54,23,67,40,74][i]+'%;top:'+ [40,24,37,67,89,42,64,75][i]+'%;animation-delay:-'+i*1.7+'s">'+sprite(11,9,rim(0,1,5,6,rose21)+rim(6,1,5,6,honey21)+px(5,2,1,6))+'</span>')
 }
 function growth21(){
- return box('<p>自由练习满级或第五关独立通过都算掌握。同题只计一次，证据法概念口袋不影响毕业。已解锁的建筑会保留。</p>'+row(stages21.map((t,i)=>'<small>'+thresholds21[i]*100+'% · '+t+'</small>').join('')))+
+ return box('<p>自由练习满级或第五关独立通过都算掌握。同题只计一次，证据法概念口袋和国际私法互译不影响毕业。已解锁的建筑会保留。</p>'+row(stages21.map((t,i)=>'<small>'+thresholds21[i]*100+'% · '+t+'</small>').join('')))+
  '<div class="grove21">'+scores21().map(({n,total,level},i)=>box(spread('<b>'+esc(courses[i].key)+'</b>','Lv.'+(level+1)+' '+stages21[level])+'<div class="plot21">'+cottage21(i,level)+B(actor21(i,level===5?'grad':'walk'),'greet21(this,'+i+')','plotPal21','aria-label="和'+pets[i]+'打招呼"')+'</div>'+bar(n,total)+'掌握 '+n+' / '+total+'<br><small>'+(level===5?'已获得毕业纪念帽':'再掌握 '+(Math.ceil(total*thresholds21[level+1])-n)+' 题解锁'+stages21[level+1])+'</small><p></p>'+B('去学习','openCourse('+i+')','primary'))).join('')+'</div>'
 }
 const stickerIds21=['boat','tree','star','bear','book','eraser','lamp','glasses','bow','pack','flag','tea','cap','scarf','heart','grad']
@@ -413,7 +413,7 @@ function insightsPage(){
  box(heading('练习日历')+spread(recent[0].day.slice(5)+' 至 '+latest.day.slice(5),'<small>点日期看当天</small>')+'<div class="calendar20">'+calendar+'</div><small>颜色由浅到深　0 · 1 · 5 · 15 · 30 次以上</small><p id="day20" aria-live="polite"><b>'+latest.day.slice(5)+'　练习 '+latest.count+' 次</b> · '+graphTime(latest.seconds)+'<br>自评通过 '+(latest.n?latest.ok+' / '+latest.n:'—')+' · 再次遗忘 '+(latest.tracked?latest.lost:'—')+' 次</p>'+
  '<h2>自评通过率</h2>'+(total.n?graphTrend(recent)+spread(recent[0].day.slice(5),'0 – 100%',latest.day.slice(5)):'还没有评分记录。')+
  '<p>通过 '+total.ok+' / '+total.n+' 次 · 无提示通过 '+(total.tracked?total.solo+' / '+total.tracked:'—')+'</p><small>初读不计通过率，模拟卷单列。缺少评分的日期断开显示。分科计时、分科通过率、无提示通过和遗忘从本次更新起记录，旧记录未统计的时长和次数按 0 显示。</small>')+
- box(heading('五科掌握图')+'<small>当前累计 · 自由练习满级或任一范围第五关独立通过，同题只算一次。证据法只计主线。待复习错题另列。</small>'+graphRadar(values)+
+ box(heading('五科掌握图')+'<small>当前累计 · 自由练习满级或任一范围第五关独立通过，同题只算一次。证据法概念和国际私法互译另计。待复习错题另列。</small>'+graphRadar(values)+
  grid(courses.map((c,j)=>{
  let rs=mainRows(c),t=graphSum(graphRows(n,j)),paper=st.paperHistory?.[j]?.[0]
  return B('<b>'+esc(c.key)+'　'+graphRate(rs.filter(learned).length,rs.length)+'</b>'+bar(rs.filter(learned).length,rs.length)+'自由满级 '+rs.filter(r=>evAny(r,mastered)).length+' · 第五关独立 '+rs.filter(r=>evAny(r,q=>marks.has(q.id))).length+'<small>未答 '+rs.filter(r=>!evAny(r,answered)).length+' · 到期 '+rs.filter(due).length+' · 错题 '+rs.filter(r=>stat(r).wrong).length+'</small><small>近 '+n+' 天 '+t.count+' 次 · '+graphTime(t.seconds)+'</small>'+(paper?'<small>最近模拟卷 '+graphNum(paper.ok)+' / '+graphNum(paper.total)+'</small>':''),'openCourse('+j+')','card')
@@ -507,25 +507,25 @@ function evScopes(){
 }
 let evCache
 function evScope(ch){return (evCache??=evScopes()).find(x=>x.name===ch||x.key===ch)}
-function scopeNumber(i,ch){return (i===1?evScope(ch)?.key:null)??courses[i].rows.findIndex(r=>r.chapter===ch)}
+function scopeNumber(i,ch){return courseScope(i,ch)?.key??courses[i].rows.findIndex(r=>r.chapter===ch)}
 function scopeRows(i,ch,focus){
- const group=i===1&&evScope(ch)
- const rs=group?group.ids.map(evAt):courses[i].rows.filter(r=>!ch||r.chapter===ch)
- return rs.filter(r=>!focus||(group?.k===2?evTier(evIndex(r))===0:r.focus))
+ const group=courseScope(i,ch)
+ const rs=group?group.ids.map(j=>courses[i].rows[j]):courses[i].rows.filter(r=>!ch||r.chapter===ch)
+ return rs.filter(r=>!focus||(i===1&&group?.k===2?evTier(evIndex(r))===0:group?trackPriority(r):r.focus))
 }
-function mainRows(c){return c===courses[1]?evBuckets[0].concat(evBuckets[1]).map(evAt):c.rows}
-function evAny(r,fn){return fn(r)||r.i===1&&((r===evAt(151)&&fn(evAt(203)))||(r===evAt(131)&&fn(evAt(259))))}
-function evPath(ch,focus){
- const rs=scopeRows(1,ch,focus),marks={}
+function mainRows(c){return c===courses[1]?evBuckets[0].concat(evBuckets[1]).map(evAt):tracks(courses.indexOf(c))?.main||c.rows}
+function evAny(r,fn){if(fn(r))return true;for(const [a,b] of folded(r.i))if(r===courses[r.i].rows[b]&&fn(courses[r.i].rows[a]))return true;return false}
+function evPath(ch,focus,c=1){
+ const rs=scopeRows(c,ch,focus),marks={}
  for(const p of Object.values(st.paths||{})){
-  if(p.c!==1||evScope(p.chapter))continue
+  if(p.c!==c||courseScope(c,p.chapter))continue
   for(const r of rs){
    const ids=[r.id]
-   for(const [a,b] of evAliases)if(r===evAt(b))ids.push(evAt(a).id)
+   for(const [a,b] of folded(c))if(r===courses[c].rows[b])ids.push(courses[c].rows[a].id)
    for(const id of ids)if(p.marks[id])marks[r.id]=p.marks[id].map((x,j)=>Math.max(x,marks[r.id]?.[j]||0))
   }
  }
- const p={c:1,chapter:ch,priority:focus,marks,unlocked:1,time:0}
+ const p={c,chapter:ch,priority:focus,marks,unlocked:1,time:0}
  while(rs.length&&p.unlocked<5&&phaseInfo(p,p.unlocked,rs).clear)p.unlocked++
  return p
 }
@@ -566,6 +566,7 @@ function evRelated(i,k){
  return list
 }
 function evLinksBar(r){
+ if(r.i>=2)return trackLinks(r)
  if(r.i!==1)return ''
  const i=evIndex(r)
  return '<div class="evLinks">'+[2,0,1].map(k=>{
@@ -590,6 +591,7 @@ function evPopup(i,k){
  document.body.append(dlg);dlg.showModal()
 }
 function evOptions(){
+ if(subject>=2&&courseScope(subject,chapter))return trackOptions(courseScope(subject,chapter))
  const s=subject===1&&evScope(chapter)
  if(s)return evCache.filter(x=>x.k===s.k).map(x=>'<option value="'+esc(x.name)+'" '+(s===x?'selected':'')+'>'+esc(x.label)+' · '+x.ids.length+'</option>').join('')
  return '<option value="">全部章节</option>'+[...new Set(courses[subject].rows.map(r=>r.chapter))].map(t=>'<option '+(chapter===t?'selected':'')+'>'+esc(t)+'</option>').join('')
@@ -615,6 +617,7 @@ function evNote(i){
  return ''
 }
 function evTools(rs){
+ if(subject>=2&&courseScope(subject,chapter))return trackTools(courseScope(subject,chapter),rs)
  const s=subject===1&&evScope(chapter)
  if(!s)return ''
  const titles=['逐章阅读与大题补充','选题背诵','按词查阅']
@@ -622,6 +625,206 @@ function evTools(rs){
  return '<section class="evTools">'+evDirectory(s)+(term?'<small>优先级参考讲义六组优先内容、复习课件与主观题关联，仅作复习建议。重点、理解、拓展均可练。</small>'+row(evTiers.map((t,i)=>B(t+' '+evScope(-1201-i).ids.length,'evEnter('+(-1201-i)+')',s.key===-1201-i?'sel':'')).join('')):'')+
  (s.k===1?row(B('提纲 → 要点 → 全文',"begin(pool(),2)",'primary',rs.length?'':'disabled')):'')+
  '<details '+(term?'open':'')+'><summary>'+titles[s.k]+' · '+rs.length+'</summary>'+(term&&s.key< -1203?'<select id="evLevel" aria-label="查阅优先级" onchange="evSearch(this.nextElementSibling.value)"><option value="-1">查阅本组全部</option>'+evTiers.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')+'</select>':'')+'<input type="search" placeholder="搜索当前范围" aria-label="搜索当前范围" oninput="evSearch(this.value)"><div id="evResults">'+rs.map(r=>evEntry(evIndex(r),true)).join('')+'</div></details></section>'
+}
+
+// The three later exams use their own lesson groups. Original indices remain unchanged.
+const trackInfo={
+ 2:{names:['总论与共通规则','律师实务','其他法律职业'],notes:['从基本原则到跨职业准入、培训与责任。','按执业过程分组，留意主体、时间和例外。','法官、检察官、公证员和仲裁员分别练习。'],aliases:[]},
+ 3:{names:['考点与论述','选项辨析','计算与案例'],notes:['按考点册复习框架、税种规则和材料论述。','按税种练原题。选项不同的相似题分别保留。','包含计算型选择题。先辨题设年份、税率和计税条件。'],aliases:[[45,46],[144,36]]},
+ 4:{names:['核心讲义','主观题与案例','双向互译'],notes:['按十六章梳理规则，另有两道客观题。','按考法练分点答案、案例框架和五道完整案例。','130 个词，两个方向都可练。互译和中文解释占 20 分，请单独安排复习。'],aliases:[[306,267],[336,287]]}
+}
+const trackMemo=new Map()
+function buildTracks(c){
+ const rows=courses[c].rows,info=trackInfo[c],range=evRange
+ const alias=new Map(info.aliases),links=rows.map(()=>new Set()),groups=[[],[],[]],extras=[[],[],[]]
+ function pair(a,b){
+  if(a===b)return
+  links[a].add(b);links[b].add(a)
+ }
+ function link(a,...ids){for(const b of ids.flat())pair(a,b)}
+ function contrast(...ids){for(const i of ids)link(i,ids)}
+ for(const [a,b] of alias)pair(a,b)
+ const ids=rows.map((_,i)=>i).filter(i=>!alias.has(i))
+ function chapterGroups(k,selected){
+  const chapters=[...new Set(selected.map(i=>rows[i].chapter))]
+  if(c===4)chapters.sort((a,b)=>a==='按本课题型做一遍'?1:b==='按本课题型做一遍'?-1:rows.findIndex(r=>r.chapter===a)-rows.findIndex(r=>r.chapter===b))
+  for(const chapter of chapters){
+   groups[k].push([chapter.split(' · ').at(-1),selected.filter(i=>rows[i].chapter===chapter)])
+  }
+ }
+ if(c===2){
+  groups[0]=[['职业身份与准入',range(0,3)],['特征、渊源与原则',range(4,9)],['调整范围与职责',range(10,14)],['培训与版本对照',[77,78]]]
+  chapterGroups(1,range(15,51))
+  chapterGroups(2,range(52,76))
+  const compare=[['准入、兼职与离任',[1,3,15,16,17,18,36,55,56,58,71,77]],['保密与披露',[21,26,27,28,29,30,31,48,72,73,76]],['冲突与回避',[32,33,34,35,36,54,70,74]],['独立与公正',[9,14,53,61,64,65,75]],['处分与追责',[10,49,50,51,60,62,66]]]
+  extras[0]=compare.map(([s,a])=>['横向对照 · '+s,a])
+  for(const group of [[0,1,77],[1,2,3,15,55],[4,5,6,7],[7,8,9,14],[10,11,12],[13,19,23,24],[14,53,65,75],[15,16,17,18],[18,36,56,71],[19,20,21,22],[22,24,25],[21,26,29],[26,27,28,30,31],[26,31,72],[30,31,48],[32,33,34,35,36],[33,54,70,74],[37,38,39,40],[16,40],[39,41,46],[42,43,44,47],[43,23],[45,46,48],[49,50,51,66],[52,53,57,59],[54,56,58],[55,57,64],[60,61,62],[60,62,66],[63,64,65,66],[67,68,69],[69,70,71,72],[73,74,75,76],[5,78,77]])contrast(...group)
+ }
+ if(c===3){
+  const calc=[36,57,58,73,74,...range(82,88),...range(102,105),111,112,114,115,117,120,123,124,125,126,...range(128,135)]
+  chapterGroups(0,range(0,35))
+  chapterGroups(1,ids.filter(i=>i>=37&&!calc.includes(i)))
+  chapterGroups(2,calc)
+  extras[0]=[['简答与材料论述',[0,1,2,4,5,6,8]],['公式与计算入口',[19,23,25,27,30,31,32,35,36]]]
+  extras[2]=[['同题变条件',[57,58,87,88,123,124,128,129,133,134]]]
+  for(const group of [[0,44,45,46,47,48,49,68,72],[1,3,4,40,41,70],[2,5,6,7,8,50],[7,37,38,39,63],[9,51,52,60,65,66],[10,56,57,58,59,61,62,64],[11,42,43,69],[1,53,54,55,71],[8,67],[12,75,76],[13,73,74,86],[14,77,78],[15,14,17],[16,79,80],[17,89],[18,82],[19,73,74,81,82,83,84,85,86,87,88],[20,90,99],[21,91,92,93,94,95,96,97,98],[22,100,101,102,103,104,105],[23,99,100,102,103,104,105],[24,21,22,105],[25,106,108],[26,107,109,110],[27,111,112,113,114,115,116,117,120],[108,109,110,118],[119,120,121,122],[25,123,124,125],[28,127,145],[29,127,130,131,132,133,134],[30,126,128,129,135],[31,128,129,130,131,135],[32,133,134,135],[33,136,137,138,139],[34,139,140,141,142,143],[35,36,144],[40,70],[142,143],[57,58],[123,124],[87,88]]){
+   const [base,...rest]=group;link(base,rest)
+  }
+  contrast(128,129);contrast(133,134);contrast(79,80);contrast(102,103);contrast(91,95);contrast(92,93,96,97,98)
+ }
+ if(c===4){
+  const lect=ids.filter(i=>i>=290&&(i<385||i>=390))
+  chapterGroups(0,lect)
+  const ix=groups[0].findIndex(([s])=>s.startsWith('第九章'))
+  if(ix>=0)groups[0].splice(8,0,groups[0].splice(ix,1)[0])
+  groups[1]=[['简答',[260,263,264,265,266,267,272,274,275,276,280,282,284,285]],['比较辨析',[262,268,269,273,279]],['论述',[261,271,277,278,281,283,286,287]],['法条分析',[270]],['案例答题框架',[288,289]],['完整案例',range(385,389)]]
+  const topics=[
+   ['概述与调整方法',0,8,[260,290,291,292,293,294,295]],['条约与惯例',10,20,[261,296,338,339,340,341]],['学说与历史',22,34,[262,263,298,342,343,344,345,346,347,348,349]],
+   ['主体与豁免',36,52,[264,265,299,300,301,302]],['冲突规范',54,74,[266,303,304,350,351,352,353]],['系属公式与选法',76,98,[267,278,279,305,306,320,321]],
+   ['反致',100,108,[268,307,354,355,356,357]],['定性与外国法查明',110,120,[269,270,308,309,310,311,387]],['选法限制与调适',122,128,[271,312,358,359,360,361]],
+   ['能力、代理与时效',130,138,[272,362,363,364,365,366,367,368]],['婚姻家庭',140,158,[273,274,369,370,371,372,373,374,375]],['继承',160,168,[275,289,313,376,377,378,379,385]],
+   ['物权与跨境破产',170,186,[276,277,314,315,316,317,318,319]],['合同与侵权',188,198,[278,280,297,322,324,380,381,382,383,384]],['区际冲突',200,200,[281,325,326]],
+   ['诉讼与管辖',202,214,[282,283,327,328,329,330,331]],['司法协助与外国判决',216,228,[284,285,332,333]],['仲裁协议与程序',230,246,[286,334,335,337]],['裁决与公约',248,256,[287,336,389]],['贸易补充术语',258,258,[296]]]
+  for(const [s,a,b,related] of topics){
+   groups[2].push([s,range(a,b+1)])
+   for(let i=a;i<=b;i+=2){pair(i,i+1);link(i,related);link(i+1,related)}
+  }
+  const high=[0,2,4,6,8,10,12,22,24,26,30,44,50,52,54,56,58,60,62,64,66,68,70,86,88,90,92,94,100,102,104,106,108,110,114,116,122,124,126,142,144,148,150,160,188,192,204,214,232,238,252]
+  const extra=[18,20,28,46,48,74,84,98,118,120,138,140,158,174,180,182,186,222,234,244,254,256,258]
+  const tier=n=>high.includes(n)?0:extra.includes(n)?2:1
+  extras[2]=['优先回忆','理解辨析','拓展回查'].map((t,j)=>[t,range(0,259).filter(i=>tier(i-i%2)===j)])
+  const match=[[290,291,292,293,294,295],[296,297,338,339,340,341],[342,343,344,345,346],[298,296],[299,300],[302],[303,304,350,351,352,353],[305,306,348,349],[307,354,355,356,357],[308,309],[310,311],[312,358,359,360,361],[301,362,363,364,365],[369,370,371,372],[373,374,375],[313,376,377,378,379],[314,315,318,319],[316,317],[320,322,323],[321,349],[324,380,381,382,383,384],[325,326],[327,328],[329,330,331],[333],[332,326],[334,335,337,367],[336,337],[290,305,314,320],[309,313,371,376]]
+  match.forEach((a,j)=>link(260+j,a))
+  ;[[289,275,309,313,371,376],[288,297,314,320],[270,278,310,320],[280,299,324],[287,332,336]].forEach((a,j)=>link(385+j,a))
+  link(390,283,278,320,330);link(391,272,301,363,364);link(318,186);link(323,84)
+ }
+ const areas=groups.map(g=>g.flatMap(x=>x[1]))
+ const scopes=[]
+ info.names.forEach((name,k)=>{
+  const definitions=[[name,areas[k]],...groups[k],...extras[k]]
+  const directions=c===4&&k===2?['双向','中译英','英译中']:['']
+  directions.forEach((dir,d)=>definitions.forEach(([label,all],j)=>{
+   const subset=d?all.filter(n=>n%2===d-1):dir?[...all.filter(n=>!(n%2)),...all.filter(n=>n%2)]:all
+   scopes.push({c,k,d,j,key:-c*10000-k*1000-d*100-j,name:[name,j?label:'',dir].filter(Boolean).join(' · '),label,ids:subset,extra:j>groups[k].length})
+  }))
+ })
+ return {...info,alias,links,areas,scopes,main:areas.slice(0,c===4?2:3).flat().map(i=>rows[i])}
+}
+function tracks(c){
+ if(!trackInfo[c])return null
+ if(!trackMemo.has(c))trackMemo.set(c,buildTracks(c))
+ return trackMemo.get(c)
+}
+function courseScope(c,ch){return c===1?evScope(ch):tracks(c)?.scopes.find(s=>s.name===ch||s.key===ch)}
+function folded(c){return c===1?evAliases:tracks(c)?.alias||new Map()}
+function trackKeyFor(c,k,d=0,j=0){return -c*10000-k*1000-d*100-j}
+function trackAt(c,i){return courses[c].rows[i]}
+function trackPriority(r){return r.i===4&&evIndex(r)<260?tracks(4).scopes.find(s=>s.k===2&&s.extra&&!s.d).ids.includes(evIndex(r)):r.focus}
+
+
+function enterTrack(key){
+ const s=courseScope(subject,key)
+ if(!s)return
+ chapter=s.name;priority=shuffle=strict=false;go('course')
+}
+function trackDesk(){
+ const c=subject,t=tracks(c),rows=courses[c].rows,score=courseProgress(c)
+ const cards=t.names.map((name,k)=>{
+  const terms=c===4&&k===2,rs=t.areas[k].map(i=>rows[i]),n=rs.filter(r=>evAny(r,practiced)).length
+  const key=trackKeyFor(c,k)
+  return '<section class="box evBlock">'+spread('<h2>'+icon([1,2,3][k])+name+'</h2>','<b>'+(terms?'130 词':rs.length+' 张')+'</b>')+'<p>'+t.notes[k]+'</p>'+bar(n,rs.length)+'<small>已练 '+n+' / '+rs.length+(terms?' 方向卡':'')+'　分区汇总 '+courseProgress(c,rs).score+'</small><p></p>'+row(B(terms?'打开词典':'进入练习','enterTrack('+key+')','primary')+B('整区五关','enterTrack('+key+');go(\'path\')'))+'</section>'
+ }).join('')
+ const details=c===2?'保留全部 79 张。总论里另有五组跨职业对照，同题只计一次。':c===3?'两组同题合并，主线 144 张。历史题保留题设年份、税率及校勘。':'讲义与大题主线 130 张，另有 130 个双向词条。互译独立统计，不占主线毕业进度。'
+ const contrasts=c===2?[[34,35],[26,72],[43,44],[73,76]]:t.aliases
+ return box(spread(heading(courses[c].key+'自习室'),B('全部课程',"go('list')"))+'<p><b>主线闯关 '+score.score+'</b> · '+score.done+' / '+score.total+' 题次</p>'+details+'<p></p>'+row(B('搜题与笔记','openFinder(subject)')+B('全部进度',"go('bench')")+(c===4?B('练十个词','wordRound()') :'')))+
+ '<div class="evGrid">'+cards+'</div>'+(ongoing(c).length?box(heading('接着上次练')+continuePanel()):'')+
+ box('<details><summary>'+(c===2?'为什么保留相似题？':'合并题与原稿对照')+'</summary><p>'+(c===2?'这些题涉及的角色、条件或要求不同，可展开对照。':'每组第一张保留作对照，第二张计入主线。两张均可单独练习。')+'</p>'+contrasts.map(([a,b])=>trackEntry(c,a,true)+trackEntry(c,b,true)+'<hr>').join('')+'</details><details><summary>原始题序与旧闯关 · '+rows.length+' 张</summary><p>新范围首次闯关沿用原范围中同题各关的最佳成绩。整区、分组和互译方向分别解锁，汇总去重。</p>'+B('按原顺序练',"chapter='';priority=false;go('course')")+coursePaths(c)+'</details>')
+}
+function wordRound(){
+ subject=4;chapter=courseScope(4,trackKeyFor(4,2)).name;priority=shuffle=strict=false
+ const words=evRange(0,129).map(j=>{
+  const a=trackAt(4,2*j),b=trackAt(4,2*j+1)
+  const rank=r=>stat(r).wrong?0:due(r)?1:!practiced(r)?2:3
+  const count=r=>(stat(r).count||0)+(stat(r).stageTries||0)
+  const r=rank(a)===rank(b)?(count(a)<=count(b)?a:b):rank(a)<rank(b)?a:b
+  return {r,rank:rank(r),count:count(r),focus:+trackPriority(r)}
+ })
+ words.sort((a,b)=>a.rank-b.rank||a.count-b.count||b.focus-a.focus)
+ begin(words.slice(0,10).map(o=>o.r),0,'words')
+}
+function trackNote(c,i){
+ let s=''
+ if(c===2){
+  if(i===60)s='提纲只列部分示例，请勿当成完整列举。'
+  if([3,28,78].includes(i))s='注意提纲中的版本、历史演变与补充来源，按课程指定版本核对。'
+  if([18,34,35,36].includes(i))s='对照时先看身份、是否同案及时间条件，分开记忆。'
+ }
+ if(c===3){
+  if([45,46,57,58,71,72,82,145].includes(i))s='历史题按原题时间和假设复习，请对照原答及校勘。'
+  if([123,124,125].includes(i))s='对照时逐项核对数量、单价与题设门槛。'
+  if([142,143,40,70].includes(i))s='注意相似题的选项内容不同，不能只背答案字母。'
+  if([126,141].includes(i))s='本题有资料局限，请先阅读原答中的核对说明。'
+ }
+ if(c===4&&(i>=282&&i<=287||i>=327&&i<=337||i===389))s='程序论资料含较早课件和补充内容，留意题设时间及版本。'
+ return s?'<p class="evNotice">'+s+'</p>':''
+}
+function trackButtons(c,i){
+ const t=tracks(c),groups=[[],[],[]],other=[]
+ for(const j of t.links[i]){
+  const k=t.areas.findIndex(a=>a.includes(j))
+  if(k<0||t.alias.has(i))other.push(j)
+  else if(c===4&&k===2&&i>=260&&j%2)continue
+  else groups[k].push(j)
+ }
+ return {groups:[...groups,other],names:[...t.names,'同题对照']}
+}
+function trackLinks(r){
+ const c=r.i,i=evIndex(r),{groups,names}=trackButtons(c,i)
+ return '<div class="evLinks">'+groups.map((a,k)=>a.length?B((c===4&&i<260&&k===2?'反向互译':names[k])+' '+a.length,'trackPopup('+c+','+i+','+k+')','flat'):'').join('')+'</div>'
+}
+function trackPopup(c,i,k){
+ const {groups,names}=trackButtons(c,i)
+ const dlg=document.createElement('dialog'),reading=route==='quiz'&&!checked&&!stagePreview&&session.stage!==1&&!(session.m===1&&level===1&&!choiceKey(current()))
+ dlg.className='evDialog';dlg.setAttribute('aria-label',names[k])
+ dlg.innerHTML=spread('<b>'+names[k]+'</b>',B('关闭',"this.closest('dialog').close()"))+(reading?'<small>展开资料会记作使用提示。</small>':'')+groups[k].map(j=>trackEntry(c,j,false,reading&&c===4&&i<260&&k===2)).join('')
+ if(reading)for(const e of dlg.querySelectorAll('details'))e.addEventListener('toggle',()=>{
+  if(e.open&&route==='quiz'&&!checked&&current()===trackAt(c,i)){hint=true;persist()}
+ })
+ dlg.addEventListener('close',()=>dlg.remove());document.body.append(dlg);dlg.showModal()
+}
+function trackSingle(c,i){
+ const r=trackAt(c,i)
+ return B(c===4&&i<260?(i%2?'练英译中':'练中译英'):'单独练习',"begin([db['"+r.id+"']],"+(r.big?2:0)+",'single:"+r.id+"')",'primary')
+}
+function trackEntry(c,i,practice=false,hide=false){
+ const r=trackAt(c,i),term=c===4&&i<260
+ const title=term?r.q.split('「')[1]?.split('」')[0]||r.q:r.q
+ return '<details class="evEntry"><summary>'+(hide?'查看反向互译':esc(title))+'</summary><small>'+esc(r.chapter)+'</small>'+trackNote(c,i)+'<div class="text">'+esc(r.a)+'</div><small>'+esc(r.source)+'</small>'+(practice?trackLinks(r)+row(trackSingle(c,i)+(term?trackSingle(c,i^1):'')):'')+'</details>'
+}
+function trackResults(rs,q=''){
+ const seen=new Set(),needle=q.trim().toLowerCase()
+ const list=rs.filter(r=>{
+  const i=evIndex(r),term=r.i===4&&i<260
+  if(needle&&![r.q,r.a,r.chapter].some(s=>s.toLowerCase().includes(needle)))return false
+  if(!term)return true
+  if(seen.has(i>>1))return false
+  seen.add(i>>1);return true
+ })
+ return list.map(r=>trackEntry(r.i,evIndex(r),true)).join('')||'当前范围没有匹配内容。'
+}
+function trackOptions(s){
+ return tracks(s.c).scopes.filter(g=>g.k===s.k&&g.d===s.d).map(g=>'<option value="'+esc(g.name)+'" '+(g===s?'selected':'')+'>'+esc(g.label)+' · '+g.ids.length+'</option>').join('')
+}
+function trackTools(s,rs){
+ const {c,k,d,j}=s,t=tracks(c),term=c===4&&k===2
+ const list=t.scopes.filter(g=>g.k===k&&g.d===d&&g.j)
+ const entry=g=>B(esc(g.label)+'<small>已练 '+g.ids.filter(i=>evAny(trackAt(c,i),practiced)).length+' / '+g.ids.length+'</small>','enterTrack('+g.key+')',s===g?'sel':'')
+ const extra=list.filter(g=>g.extra)
+ return '<section class="evTools">'+(term?row(['双向','中译英','英译中'].map((name,n)=>B(name,'enterTrack('+trackKeyFor(c,k,n,j)+')',n===d?'sel':'')).join(''))+'<small>每词两张方向卡。双向练习先中译英，再英译中。优先级参考讲义星号索引与大题关联，用于安排先后，所有词均可练。</small>':'')+
+ (extra.length?'<div class="evDirectory"><div>'+extra.map(entry).join('')+'</div></div>':'')+
+ '<details class="evDirectory"><summary>按'+(term?'主题':c===4&&k===1?'题型':c===3?'章节与税种':'专题')+'选练 · '+(list.length-extra.length)+' 组</summary><div>'+list.filter(g=>!g.extra).map(entry).join('')+'</div></details>'+
+ (rs.some(r=>r.big)?row(B('练分点大题 · '+rs.filter(r=>r.big).length,'begin(subset(pool(),2),2)','primary')):'')+
+ '<details><summary>'+(term?'中英词典':'查看题目与关联')+'</summary><input type="search" placeholder="搜索当前范围" aria-label="搜索当前范围" oninput="this.nextElementSibling.innerHTML=trackResults(pool(),this.value)"><div id="evResults">'+trackResults(rs)+'</div></details></section>'
 }
 
 // Public shell only. All privileges and question contents come from authenticated API requests.
@@ -852,7 +1055,7 @@ function validPaths(x){
 const phases=['初读理解','术语填空','条件强化','骨架回忆','独立背诵']
 const phaseIds=[1,2,3,4,5]
 const trackKey=()=>runID(1,'path')
-const pathData=()=>st.paths?.[trackKey()]||(subject===1&&evScope(chapter)?evPath(chapter,priority):{marks:{},unlocked:1})
+const pathData=()=>st.paths?.[trackKey()]||(courseScope(subject,chapter)?evPath(chapter,priority,subject):{marks:{},unlocked:1})
 const phaseSlot=n=>trackKey()+':'+n
 const titleRun=v=>v.topic!=null?themes[v.topic]:v.gap?'章节查漏':v.cards?'口袋卡':v.sprint?'考前冲刺':v.stage?'第 '+v.stage+' 关 · '+phases[v.stage-1]:modes[v.m]
 const pct=(a,b)=>a===0?'0%':a===b?'100%':(100*a/b<0.1?'不足 0.1':Math.floor(1000*a/Math.max(1,b))/10)+'%'
@@ -897,8 +1100,8 @@ function courseProgress(i,rs=mainRows(courses[i])){
  for(const path of Object.values(st.paths||{})){
   if(path.c!==i)continue
   for(const [raw,marks] of Object.entries(path.marks)){
-   const alias=i===1?evAliases.get(Number(raw.slice(2))):undefined
-   const id=alias===undefined?raw:evAt(alias).id
+   const alias=folded(i).get(Number(raw.slice(2)))
+   const id=alias===undefined?raw:courses[i].rows[alias].id
    if(!ids.has(id))continue
    started=true
    for(const phase of phaseIds)if(marks[phase-1]===3)passes.add(id+':'+phase)
@@ -917,7 +1120,7 @@ function mapProgress(i){
 function coursePaths(i){
  const paths=Object.values(st.paths||{}).filter(p=>p.c===i).sort((a,b)=>b.time-a.time)
  const p=courseProgress(i)
- return '<small><b>'+(i===1?'主线':'整科')+'闯关 '+p.score+'</b> · '+p.done+' / '+p.total+' 题次</small>'+
+ return '<small><b>'+(i===1||i>=3?'主线':'整科')+'闯关 '+p.score+'</b> · '+p.done+' / '+p.total+' 题次</small>'+
  (paths.length?'<small>最近练习范围 · '+esc(shortName(paths[0].chapter,paths[0].priority))+' · '+pathScore(paths[0],pathRows(paths[0]))+'</small>':'')
 }
 function pickPath(j){
@@ -1081,7 +1284,7 @@ function essayEditor(r){
  return '<div class="essay">'+field(0,'第一步 · 默写提纲','每行一个要点，也可以先口述')+
  (checked?'':row('<small>原文分为 '+groups.length+' 段或句</small>'+(count<groups.length?B(count?'再提示一处':'提示第一处',"hint=true;round++;persist();go('quiz')"):'已展开全部线索')))+
  (hints?'<ol class="tint cues">'+hints+'</ol>':'')+
- (r.i===1?field(2,'第二步 · 各点关键词','每个标题下补全条件、例外和后果'):'')+field(1,r.i===1?'第三步 · 独立复述全文':'第二步 · 展开作答',session.strict?'逐字核对只看这里的完整答案':'补充条件、例外和结论，或口述后自评')+'</div>'
+ (r.i>=1?field(2,'第二步 · 各点关键词','每个标题下补全条件、例外和后果'):'')+field(1,r.i>=1?'第三步 · 独立复述全文':'第二步 · 展开作答',session.strict?'逐字核对只看这里的完整答案':'补充条件、例外和结论，或口述后自评')+'</div>'
 }
 // Use number boundaries and compare immediately preceding negative qualifiers.
 function termContexts(text,term){
@@ -1098,7 +1301,7 @@ function termContexts(text,term){
 }
 function essayTerms(r){
  const normText=t=>clean(numeric(t||''))
- const a=normText([answer[0],r.i===1?answer[2]:''].join(' ')),b=normText(answer[1]),source=normText(r.a)
+ const a=normText([answer[0],r.i>=1?answer[2]:''].join(' ')),b=normText(answer[1]),source=normText(r.a)
  const buckets=[[],[],[]]
  for(const k of new Set(r.keys)){
   if(termStart(r.a,k)<0)continue
@@ -1111,7 +1314,7 @@ function essayTerms(r){
 function essayReport(r){
  if(!answer[0]?.trim()&&!answer[1]?.trim()&&!answer[2]?.trim())return '口述练习 · 请对照原文自评'
  const terms=essayTerms(r)
- return '<b>关键词查漏</b>'+terms.map((keys,i)=>keys.length?'<div class="termGroup"><b>'+['正文已写',r.i===1?'仅在提纲或要点':'仅在提纲','未匹配'][i]+' · '+keys.length+'</b><br>'+keys.map(k=>'<span>'+esc(k)+'</span>').join('')+'</div>':'').join('')+
+ return '<b>关键词查漏</b>'+terms.map((keys,i)=>keys.length?'<div class="termGroup"><b>'+['正文已写',r.i>=1?'仅在提纲或要点':'仅在提纲','未匹配'][i]+' · '+keys.length+'</b><br>'+keys.map(k=>'<span>'+esc(k)+'</span>').join('')+'</div>':'').join('')+
  '<small>数字或前置否定词不符时可能列为未匹配。请自行核对原意、例外和不同表述。</small>'+
  (terms[1].length+terms[2].length?row(B('遮住原文，补练这些词',"go('repair')",'primary')):'')
 }
@@ -1161,7 +1364,7 @@ function planRows(now=Date.now()){
  const active=courses.filter(c=>exam(c).getTime()>now).sort((a,b)=>exam(a)-exam(b))
  let remaining=Math.max(0,st.goal-(st.days[today()]||0))
  const lists=active.map(c=>{
-  const slot=ongoing(courses.indexOf(c)).find(v=>v.slot.startsWith('plan'+today()+(c===courses[1]?'-main':'')+':'))
+  const slot=ongoing(courses.indexOf(c)).find(v=>v.slot.startsWith('plan'+today()+(c===courses[1]||courses.indexOf(c)>=3?'-main':'')+':'))
   if(slot){
    const list=slot.ids.slice(slot.pos).map(id=>db[id])
    remaining=Math.max(0,remaining-list.length)
@@ -1192,7 +1395,7 @@ function planProgress(i){
 function startPlan(i){
  let c=courses[i],rs=planRows().find(o=>o.c===c)?.list||[]
  subject=i;chapter='';priority=shuffle=strict=false
- begin(rs,0,'plan'+today()+(i===1?'-main':''))
+ begin(rs,0,'plan'+today()+(i===1||i>=3?'-main':''))
 }
 function dashboard(){
  let n=st.days[today()]||0,history=st.history||{},d=new Date(),days=[]
@@ -1215,9 +1418,9 @@ function dashboard(){
  for(const r of all){let k=courses[r.i].key+' · '+r.chapter;chapters.set(k,(chapters.get(k)||0)+(stat(r).wrong?1:0))}
  let weak=[...chapters].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5)
  let top=all.filter(r=>stat(r).errors).sort((a,b)=>stat(b).errors-stat(a).errors).slice(0,5)
- return box(spread(heading('今日计划'),B('学习足迹与图表',"go('insights')",'primary'),B('章节查漏','gapOpen(Math.max(0,courses.indexOf(nearestExam())))'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>'+status+' 分科次数从本版开始记录，旧记录仍计入总数。</small>'+grid(plan))+
+ return box(spread(heading('今日计划'),B('学习足迹与图表',"go('insights')",'primary'),B('章节查漏','gapOpen(Math.max(0,courses.indexOf(nearestExam())))'),B('到期错题 '+all.filter(r=>stat(r).wrong&&due(r)).length,"filter='';reviewTab=1;go('wrong')"),B('课程列表',"go('list')"))+'今日练习 '+n+' / '+st.goal+' 次 · 连续学习 '+streak+' 天'+bar(n,st.goal)+'<small>'+status+' 分科次数从本版开始记录，旧记录仍计入总数。</small>'+grid(plan)+(plans.some(o=>o.c===courses[4])?row('<small>国际私法互译单独练 · 已练 '+tracks(4).areas[2].filter(i=>practiced(trackAt(4,i))).length+' / 260 方向卡</small>'+B('练十个词','wordRound()')):''))+
  box(heading('学习记录')+'近 28 天 · 每格为练习次数<div class="calendar">'+timeline+'</div><p>近七天自评通过率（从更新日起统计）</p>'+days.slice(-7).map(day=>day.slice(-5)+' '+rate(day)).join('　')+'<p>今日有效学习 '+Math.floor((history[today()]?.seconds||0)/60)+' 分钟 · 仅计活跃答题页</p>'+
- grid(courses.map((c,i)=>B('<b>'+c.key+'</b>'+(i===1?' · 主线':'')+tally(mainRows(c))+'<small>剩余未练 '+mainRows(c).filter(r=>!evAny(r,practiced)).length+'</small>','openCourse('+i+')','card')).join('')))+
+ grid(courses.map((c,i)=>B('<b>'+c.key+'</b>'+(i===1||i>=3?' · 主线':'')+tally(mainRows(c))+'<small>剩余未练 '+mainRows(c).filter(r=>!evAny(r,practiced)).length+'</small>','openCourse('+i+')','card')).join('')))+
  box(heading('易错章节')+(weak.map(([k,n])=>esc(k)+' · '+n+' 道待复习').join('<br>')||'暂时没有待复习错题。')+'<hr><h2>历史易错题</h2>'+top.map(r=>B(esc(r.q)+' · '+stat(r).errors+' 次',"begin([db['"+r.id+"']],0,'single:"+r.id+"')",'card')).join(''))
 }
 function diary(){
@@ -1251,7 +1454,7 @@ function nav(){
 theme();document.body.classList.toggle('alone',quizFocus&&route==='quiz')
 $('header').innerHTML=B('背背岛<small>BEBE ISLE</small>',"go('home')",'brand')+['小岛','课程','错题本','收藏'].map((t,i)=>{let n=['home','list','wrong','fav'][i];return B(icon(i)+t,"go('"+n+"')",route===n?'sel':'')}).join('')+B(icon(4)+st.coins,"go('shop')",'currency','aria-label="贝壳商店与成就"')+B(icon(5)+'设置',"go('set')")
 }
-function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!(subject===1&&evScope(chapter))&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({evidence:evDesk,room:roomPage,topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,insights:insightsPage,stats:dashboard,security:()=>securityPage(),admin:()=>adminPage(),list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
+function go(n){closeDock();fitting=null;if(n==='quiz'&&route!=='quiz')quizFocus=false;if(n==='course'&&chapter&&!(courseScope(subject,chapter))&&!courses[subject].rows.some(r=>r.chapter===chapter))chapter='';route=n;nav();window.scrollTo(0,0);page.innerHTML=n==='home'?home():'<main>'+({evidence:evDesk,tracks:trackDesk,room:roomPage,topics:topicDesk,bench:workbench,gaps:gapDesk,paperMenu:paperMenu,paper:paperPage,decks:deckList,finder:finderPanel,sprint:sprintDesk,repair:repair,path:pathPage,insights:insightsPage,stats:dashboard,security:()=>securityPage(),admin:()=>adminPage(),list:catalog,course:course,quiz:quiz,wrong:reviewDesk,fav:library,shop:shop,set:settings,read:read,sheet:sheet,done:done}[n])()+'</main>'}
 const exam=c=>new Date(c.date+'T'+c.start), due=r=>stat(r).due<=Date.now(), mastered=r=>stat(r).lv>=5
 function gameShortcut21(){
  return B(actor21(st.pet,'walk')+'<span><b>'+esc(palName())+'的自习室</b><small>布置 · 换装 · 成长 · 贴纸</small></span>'+icon(6),"roomGo()",'door21')
@@ -1337,7 +1540,7 @@ function resumeList(){
  for(const [key,s] of Object.entries(st.sheets||{})){
   const m=/^course:(\d+):(-?\d+):([01]):6$/.exec(key)
   if(!m||!courses[m[1]])continue
-  const c=courses[m[1]],ch=(+m[1]===1&&evScope(+m[2])?.name)||c.rows[m[2]]?.chapter||'',important=m[3]==='1'
+  const c=courses[m[1]],ch=(courseScope(+m[1],+m[2])?.name)||c.rows[m[2]]?.chapter||'',important=m[3]==='1'
   const rows=scopeRows(+m[1],ch,important)
   const pos=rows.filter(r=>s.items[r.id]?.rated).length
   if(!rows.length||pos===rows.length)continue
@@ -1378,8 +1581,8 @@ const growth=scores21();let map=[[12,6,32,29],[51,5,37,33],[6,39,39,26],[56,40,3
 return '<div class="home"><div class="map"><i class="wave"></i><i class="wave two"></i>'+seasons21()+map+'</div><aside class="side"><div class="cat"></div>'+gameShortcut21()+'<div>'+spread('<b>'+esc(st.name||'今日复习')+'</b><b>'+count+' / '+st.goal+'</b>')+bar(count,st.goal)+'</div>'+studyTile(next)+
 B('今日计划与统计',"go('stats')",'flat')+B('考前冲刺'+(next?'<br><b>'+next.date.slice(5).replace('-','.')+' '+next.key+' '+next.start+'</b>':''),'enterSprint()','next')+'</aside></div>'
 }
-function catalog(){return box(spread(heading('我的课程'),B('进行中 '+resumeList().length,"go('bench')"),B('随身笔记本','openFinder()'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+'<p class="sub">整科闯关按五关汇总，同一题同一关只计一次。第一关计已读，后四关计独立通过。下方进度条表示已练题数。</p>'+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+(i===1?'<small>主线 · 概念另计</small>':'')+tally(mainRows(c))+'<br>'+resumeList().filter(v=>v.i===i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
-function openCourse(i){if(i===1){subject=1;chapter='';priority=false;return go('evidence')}let last=recentPath(i);subject=i;chapter=last?.chapter||'';priority=!!last?.priority;go('course')}
+function catalog(){return box(spread(heading('我的课程'),B('进行中 '+resumeList().length,"go('bench')"),B('随身笔记本','openFinder()'),B('考前冲刺','enterSprint()'),B('今日计划与统计',"go('stats')",'primary'))+'<p class="sub">整科闯关按五关汇总，同一题同一关只计一次。第一关计已读，后四关计独立通过。下方进度条表示已练题数。</p>'+spread('已练 '+all.filter(practiced).length+' · 自由练习满级 '+all.filter(mastered).length+' / '+all.length+'　到期 '+all.filter(due).length,B('复习到期题',"begin(all.filter(due),5,'allDue')"))+grid(courses.map((c,i)=>{return B('<h2>'+c.key+'</h2>'+c.date+'　'+c.start+'–'+c.end+coursePaths(i)+(i===1?'<small>主线 · 概念另计</small>':i===4?'<small>主线 · 互译另计</small>':i===3?'<small>主线 · 同题合并</small>':'')+tally(mainRows(c))+'<br>'+resumeList().filter(v=>v.i===i).length+' 组进行中'+'　错题 '+c.rows.filter(r=>stat(r).wrong).length,'openCourse('+i+')','card')}).join('')))}
+function openCourse(i){if(i>=1){subject=i;chapter='';priority=false;return go(i===1?'evidence':'tracks')}let last=recentPath(i);subject=i;chapter=last?.chapter||'';priority=!!last?.priority;go('course')}
 const pool=()=>scopeRows(subject,chapter,priority)
 const answered=r=>!!(stat(r).count||stat(r).stageTries)
 const gapNames=['全部章节','有未答重点','有错题','整章未答']
@@ -1436,8 +1639,8 @@ function gapDesk(){
  '<div class="tint"><b>答过 '+s.done+' / '+c.rows.length+' 题 · '+groups.length+' 章</b>'+gapMeter(c.rows)+'<p>未答重点 '+s.focus+' · 错题 '+s.wrong+'</p></div>'+
  '<p class="sub">按自由练习和闯关自评统计。初读和小测单独记录。每组最多 10 题，错题到期后再练。</p><div class="reviewTabs">'+tabs+'</div>'+(cards||'<p>当前没有符合条件的章节。</p>'))
 }
-function course(){let c=courses[subject],rs=pool(),scope=subject===1&&evScope(chapter)
-return box(spread(heading(scope?evNames[scope.k]:c.key),subject===1?B('证据法自习室','openCourse(1)','primary'):'',B(subject===1?'原资料查漏':'章节查漏','gapOpen(subject)'),B('搜题与笔记','openFinder(subject)'),B('课程列表',"go('list')"))+tally(rs)+'　<small>自由练习和闯关分开统计</small><div class="continues">'+continuePanel()+'</div>'+row('<select aria-label="章节" onchange="chapter=this.value;if(subject===1&&evScope(chapter)?.k===2)priority=false;go(\'course\')">'+evOptions()+'</select>'+[['只练重点',priority,'priority'],['随机顺序',shuffle,'shuffle'],['逐字核对',strict,'strict']].filter(a=>scope?.k!==2||a[2]!=='priority').map(([t,v,k])=>'<label><input type=checkbox '+(v?'checked':'')+' onchange="'+k+'=this.checked;go(\'course\')">'+t+'</label>').join(''))+'<p class="sub">共 '+rs.length+' 题 · 默认按要点自评 · 重点为复习建议</p>'+evTools(rs)+portal(rs)+row(B('易混专项',"go('topics')",'primary')+B(paperNow()?(paperNow().done?'小测结果':'继续小测'):'闭卷小测',"go('paperMenu')")+B('口袋卡',"go('decks')",'primary')+B('连篇填空'+(st.sheets?.[runID(6)]?' · 第'+(st.sheets[runID(6)].order/6+1)+'页':''),"sheetStart()")+B('按讲义顺序阅读',"go('read')")+B('到期复习 '+rs.filter(due).length,"begin(pool().filter(due),5,'due')"))+grid(modes.map((m,i)=>B('<h2>'+m+'</h2><small>'+desc[i]+'</small>'+'本模式已练 '+subset(rs,i).filter(r=>stat(r).modes?.includes(i)).length+' / '+subset(rs,i).length+(slotMap()[runID(i)]?' · 继续':''),'begin(subset(pool(),'+i+'),'+i+')','card',subset(rs,i).length?'':'disabled')).join('')))}
+function course(){let c=courses[subject],rs=pool(),scope=courseScope(subject,chapter)
+return box(spread(heading(scope?(subject===1?evNames:tracks(subject).names)[scope.k]:c.key),subject>=1?B(c.key+'自习室','openCourse(subject)','primary'):'',B(subject>=1?'原资料查漏':'章节查漏','gapOpen(subject)'),B('搜题与笔记','openFinder(subject)'),B('课程列表',"go('list')"))+tally(rs)+'　<small>自由练习和闯关分开统计</small><div class="continues">'+continuePanel()+'</div>'+row('<select aria-label="章节" onchange="chapter=this.value;if(subject>=2||courseScope(subject,chapter)?.k===2)priority=false;go(\'course\')">'+evOptions()+'</select>'+[['只练重点',priority,'priority'],['随机顺序',shuffle,'shuffle'],['逐字核对',strict,'strict']].filter(a=>scope?.k!==2||![1,4].includes(subject)||a[2]!=='priority').map(([t,v,k])=>'<label><input type=checkbox '+(v?'checked':'')+' onchange="'+k+'=this.checked;go(\'course\')">'+t+'</label>').join(''))+'<p class="sub">共 '+rs.length+' 题 · 默认按要点自评 · 重点为复习建议</p>'+evTools(rs)+portal(rs)+row(B('易混专项',"go('topics')",'primary')+B(paperNow()?(paperNow().done?'小测结果':'继续小测'):'闭卷小测',"go('paperMenu')")+B('口袋卡',"go('decks')",'primary')+B('连篇填空'+(st.sheets?.[runID(6)]?' · 第'+(st.sheets[runID(6)].order/6+1)+'页':''),"sheetStart()")+B('按讲义顺序阅读',"go('read')")+B('到期复习 '+rs.filter(due).length,"begin(pool().filter(due),5,'due')"))+grid(modes.map((m,i)=>B('<h2>'+m+'</h2><small>'+desc[i]+'</small>'+'本模式已练 '+subset(rs,i).filter(r=>stat(r).modes?.includes(i)).length+' / '+subset(rs,i).length+(slotMap()[runID(i)]?' · 继续':''),'begin(subset(pool(),'+i+'),'+i+')','card',subset(rs,i).length?'':'disabled')).join('')))}
 function paperNow(){return st.papers?.[subject]}
 function paperNew(size){
  const cards=mix(pool().slice()).map(r=>{
@@ -1557,12 +1760,12 @@ function storeSheet(el,j){
 }
 function sheetCheck(b){closeDock();b.nextElementSibling.hidden=false;b.parentNode.querySelectorAll('input').forEach(el=>{el.classList.remove('miss','good');el.classList.add(match(el.dataset.key,el.value,strict)?'good':'miss')})}
 function sheetRate(b,j,g){if(sheetState().items[pool()[order+j].id]?.rated)return;sheetCheck(b.closest('section').querySelector('button'));if(strict&&g&&b.closest('section').querySelector('.miss'))return say('请核对各空后重新检查');let r=pool()[order+j];session={m:0,ids:[r.id],pos:0,ok:0};level=stat(r).lv||1;checked=true;hint=false;answer=[...b.closest('section').querySelectorAll('input')].map(i=>i.value);sheetState().t=activityStamp();sheetState().items[r.id]={precise:sheetState().items[r.id]?.precise??!sheetState().items[r.id]?.values,keys:[...b.closest('section').querySelectorAll('input')].map(x=>x.dataset.key),updated:sheetState().items[r.id]?.updated,values:answer,rated:true};rememberTerms(r,get(r),[...b.closest('section').querySelectorAll('input')].map(i=>i.dataset.key),answer,strict);grade(g,true);b.closest('section').querySelectorAll('input').forEach(el=>el.readOnly=true);let actions=b.parentNode;actions.textContent=g?'已记录掌握进度':'已加入错题本';actions.insertAdjacentHTML('beforeend',B('重新作答','resetSheetItem('+j+')'))}
-function read(){return box(spread(heading(courses[subject].key),B('返回选题',"go('course')"))+pool().map(r=>'<details class="item"><summary>'+esc(r.q)+'</summary><div class="text">'+esc(r.a)+'</div>'+(r.i===1?evNote(evIndex(r)):'')+evLinksBar(r)+esc(r.source)+B('练这题',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+'</details>').join(''))}
+function read(){return box(spread(heading(courses[subject].key),B('返回选题',"go('course')"))+pool().map(r=>'<details class="item"><summary>'+esc(r.q)+'</summary><div class="text">'+esc(r.a)+'</div>'+(r.i===1?evNote(evIndex(r)):trackNote(r.i,evIndex(r)))+evLinksBar(r)+esc(r.source)+B('练这题',"begin([db['"+r.id+"']],0,'single:"+r.id+"')")+'</details>').join(''))}
 const subset=(rs,m)=>rs.filter(r=>m===2?r.big:m===5?stat(r).wrong:true)
 function mix(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const practiced=r=>!!(stat(r).count||stat(r).stageTries||stat(r).read)
 function tally(rs){
- const countBy=rs.includes(evAt(203))||rs.includes(evAt(259))?(r,f)=>f(r):evAny
+ const countBy=rs.some(r=>folded(r.i).has(evIndex(r)))?(r,f)=>f(r):evAny
  let n=rs.filter(r=>countBy(r,practiced)).length
  return bar(n,rs.length)+'已练 '+n+' / '+rs.length+' · 其中仅初读 '+(n-rs.filter(r=>countBy(r,answered)).length)+ '　自由练习满级 '+rs.filter(r=>countBy(r,mastered)).length
 }
@@ -1588,7 +1791,7 @@ function ongoing(i){
  return Object.values(slotMap()).filter(v=>v.c===i).sort((a,b)=>b.t-a.t)
 }
 function continuePanel(){
- return ongoing(subject).map((v,j)=>subject===1&&route==='course'&&evScope(chapter)&&v.chapter!==chapter?'':spread('<div><b>'+titleRun(v)+'</b> · '+esc(v.label)+'<br><small>已完成 '+v.pos+' / '+v.ids.length+(v.draft?' · 有草稿':'')+(v.shuffle?' · 随机':'')+(v.strict?' · 逐字':'')+'</small></div>',row(B('接着练','resume(ongoing(subject)['+j+'])','primary')+(v.stage?'':B('重开','restart('+j+')','flat'))))).join('')
+ return ongoing(subject).map((v,j)=>route==='course'&&courseScope(subject,chapter)&&v.chapter!==chapter?'':spread('<div><b>'+titleRun(v)+'</b> · '+esc(v.label)+'<br><small>已完成 '+v.pos+' / '+v.ids.length+(v.draft?' · 有草稿':'')+(v.shuffle?' · 随机':'')+(v.strict?' · 逐字':'')+'</small></div>',row(B('接着练','resume(ongoing(subject)['+j+'])','primary')+(v.stage?'':B('重开','restart('+j+')','flat'))))).join('')
 }
 function restart(j){
  let v=ongoing(subject)[j]
@@ -1603,7 +1806,7 @@ function begin(rs,m,kind='course'){
  let rows=m===5?rs.slice().sort(reviewOrder):subset(rs,m)
  if(!rows.length)return say('当前范围没有待练题')
  if(shuffle&&m!==5)mix(rows)
- let label=kind==='course'?(chapter||'全部章节')+(priority?' · 重点':''):kind.startsWith('plan')?'今日计划':kind.startsWith('single')?'单题':kind.startsWith('fav')?'收藏':kind.startsWith('review')||kind.startsWith('wrong')?'错题本':'到期复习'
+ let label=kind==='words'?'互译十词':kind==='course'?(chapter||'全部章节')+(priority?' · 重点':''):kind.startsWith('plan')?'今日计划':kind.startsWith('single')?'单题':kind.startsWith('fav')?'收藏':kind.startsWith('review')||kind.startsWith('wrong')?'错题本':'到期复习'
  session={slot,m,c:subject,chapter,priority,shuffle,label,ids:rows.map(r=>r.id),pos:0,strict,ok:0,first:rows.length}
  next()
 }
@@ -1739,7 +1942,7 @@ let result=m===3?(options[answer[0]]===r?'选中了对应原文':'看看两项�
 if(m===2)result=(session.strict?result+'<br>':'')+essayReport(r)
 const checklist=session.topic!=null||m===1||m===2?'':r.keys.map(k=>'<label><input type=checkbox>'+esc(k)+'</label>').join('')
 t+='<div id="result" class="tint">'+result+'</div><details open><summary>'+(m===1?'查看原文':'原文与自评要点')+'</summary><div class="text">'+esc(r.a)+'</div>'+checklist+'</details><p class="sub">'+esc(r.source)+'</p>'+row((m===3&&options[answer[0]]!==r?['记入错题，下一题']:session.strict&&m!==4&&m!==3&&(long?norm(answer[1])!==norm(r.a):blanks.some((k,i)=>norm(k)!==norm(answer[i])))?['逐字有差异，加入错题']:['没记住','有点模糊','记住了','秒答']).map((v,j)=>B(v,'grade('+j+')',j===2?'primary':'')).join(''))}
-return box(t+(r.i===1&&(checked||intro)?evNote(evIndex(r)):'')+evLinksBar(r)+reportBox(r)+'<details class="extra"><summary>笔记与出处</summary>'+esc(r.source)+'<textarea oninput="get(current()).note=this.value;save()">'+esc(s.note)+'</textarea></details>')}
+return box(t+(checked||intro?(r.i===1?evNote(evIndex(r)):trackNote(r.i,evIndex(r))):'')+evLinksBar(r)+reportBox(r)+'<details class="extra"><summary>笔记与出处</summary>'+esc(r.source)+'<textarea oninput="get(current()).note=this.value;save()">'+esc(s.note)+'</textarea></details>')}
 function toggleFav(el){let x=get(current());x.fav=!x.fav;el.innerHTML=icon(3)+(x.fav?'已收藏':'收藏');save()}
 function grade(g,sheetMode=false){
 if(!checked)return;checked=false
